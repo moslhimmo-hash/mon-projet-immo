@@ -254,6 +254,17 @@ async function signInWithGoogle() {
   }
 }
 
+async function signInWithMagicLink(email: string) {
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: "https://cozimo.fr" },
+  });
+  if (error) {
+    console.error("[Supabase][auth] signInWithMagicLink ÉCHEC :", error);
+    throw new Error(authErrorMessage(error));
+  }
+}
+
 async function signOutUser() {
   if (!supabase) return;
   console.log("[Supabase][auth] signOut →");
@@ -2252,6 +2263,10 @@ function AuthModal({ onClose, defaultTab = "signup" }) {
   const [resetError, setResetError] = useState("");
   const [resetInfo, setResetInfo] = useState("");
   const [resetLoading, setResetLoading] = useState(false);
+  const [magicEmail, setMagicEmail] = useState("");
+  const [magicLoading, setMagicLoading] = useState(false);
+  const [magicInfo, setMagicInfo] = useState("");
+  const [magicError, setMagicError] = useState("");
 
   const switchTab = (t) => {
     setTab(t);
@@ -2372,39 +2387,77 @@ function AuthModal({ onClose, defaultTab = "signup" }) {
                 className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-all ${tab === "signin" ? "bg-white shadow text-slate-800" : "text-slate-500"}`}>
                 Se connecter
               </button>
+              <button onClick={() => switchTab("magic")}
+                className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-all ${tab === "magic" ? "bg-white shadow text-slate-800" : "text-slate-500"}`}>
+                ✉️ Lien magique
+              </button>
             </div>
-            <div className="flex flex-col gap-3">
-              <Input label="Email" value={email} onChange={changeEmail} type="email" placeholder="vous@exemple.fr" error={invalidCredentials} />
-              <Input label="Mot de passe" value={password} onChange={changePassword} type="password" placeholder="••••••••" error={invalidCredentials} />
-              {tab === "signin" && (
-                <button type="button" onClick={openResetMode}
-                  className="text-xs text-blue-600 hover:underline self-end -mt-2">
-                  Mot de passe oublié ?
+
+            {tab === "magic" ? (
+              <div className="flex flex-col gap-3">
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Entrez votre email : vous recevrez un lien de connexion instantané, sans mot de passe.
+                </p>
+                <Input label="Email" value={magicEmail} onChange={v => { setMagicEmail(v); setMagicError(""); setMagicInfo(""); }} type="email" placeholder="vous@exemple.fr" />
+                {magicError && <p className="text-xs text-red-500">{magicError}</p>}
+                {magicInfo && <p className="text-xs text-emerald-600">{magicInfo}</p>}
+                <button
+                  onClick={async () => {
+                    setMagicError(""); setMagicInfo("");
+                    if (!magicEmail.trim()) { setMagicError("Merci de renseigner votre email."); return; }
+                    setMagicLoading(true);
+                    try {
+                      await signInWithMagicLink(magicEmail.trim());
+                      setMagicInfo("✅ Lien envoyé ! Vérifiez votre boîte mail et cliquez sur le lien pour vous connecter.");
+                    } catch (e) {
+                      setMagicError(e.message || "Une erreur est survenue.");
+                    } finally {
+                      setMagicLoading(false);
+                    }
+                  }}
+                  disabled={magicLoading}
+                  className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold transition-all disabled:opacity-50">
+                  {magicLoading ? "Envoi…" : "Recevoir mon lien de connexion"}
                 </button>
-              )}
-              {tab === "signup" && (
-                <Input label="Confirmer le mot de passe" value={confirmPassword} onChange={setConfirmPassword} type="password" placeholder="••••••••" />
-              )}
-              {error && <p className="text-xs text-red-500">{error}</p>}
-              {info && <p className="text-xs text-emerald-600">{info}</p>}
-              <button onClick={submit} disabled={loading}
-                className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold transition-all disabled:opacity-50">
-                {loading ? "…" : tab === "signup" ? "Créer mon compte" : "Se connecter"}
-              </button>
-              <div className="flex items-center gap-2 my-1">
-                <div className="flex-1 h-px bg-slate-200" />
-                <span className="text-xs text-slate-400">ou</span>
-                <div className="flex-1 h-px bg-slate-200" />
+                <button onClick={onClose}
+                  className="w-full py-2 text-slate-400 hover:text-slate-600 text-xs font-semibold transition-all">
+                  Continuer sans compte
+                </button>
               </div>
-              <button onClick={google}
-                className="w-full py-2.5 rounded-xl border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 transition-all">
-                Continuer avec Google
-              </button>
-              <button onClick={onClose}
-                className="w-full py-2 text-slate-400 hover:text-slate-600 text-xs font-semibold transition-all">
-                Continuer sans compte
-              </button>
-            </div>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <Input label="Email" value={email} onChange={changeEmail} type="email" placeholder="vous@exemple.fr" error={invalidCredentials} />
+                <Input label="Mot de passe" value={password} onChange={changePassword} type="password" placeholder="••••••••" error={invalidCredentials} />
+                {tab === "signin" && (
+                  <button type="button" onClick={openResetMode}
+                    className="text-xs text-blue-600 hover:underline self-end -mt-2">
+                    Mot de passe oublié ?
+                  </button>
+                )}
+                {tab === "signup" && (
+                  <Input label="Confirmer le mot de passe" value={confirmPassword} onChange={setConfirmPassword} type="password" placeholder="••••••••" />
+                )}
+                {error && <p className="text-xs text-red-500">{error}</p>}
+                {info && <p className="text-xs text-emerald-600">{info}</p>}
+                <button onClick={submit} disabled={loading}
+                  className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold transition-all disabled:opacity-50">
+                  {loading ? "…" : tab === "signup" ? "Créer mon compte" : "Se connecter"}
+                </button>
+                <div className="flex items-center gap-2 my-1">
+                  <div className="flex-1 h-px bg-slate-200" />
+                  <span className="text-xs text-slate-400">ou</span>
+                  <div className="flex-1 h-px bg-slate-200" />
+                </div>
+                <button onClick={google}
+                  className="w-full py-2.5 rounded-xl border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 transition-all">
+                  Continuer avec Google
+                </button>
+                <button onClick={onClose}
+                  className="w-full py-2 text-slate-400 hover:text-slate-600 text-xs font-semibold transition-all">
+                  Continuer sans compte
+                </button>
+              </div>
+            )}
           </>
         )}
       </div>
@@ -4897,7 +4950,8 @@ function Dashboard({ project, onUpdate, onBack }) {
       </div>
 
       <div className="max-w-2xl mx-auto px-5 -mt-8 pb-10 flex flex-col gap-4">
-        {/* Tabs */}
+        {/* Tabs — sticky sous le header */}
+        <div className="sticky top-0 z-10 bg-[#f8f7f5] pt-2 pb-1 -mx-5 px-5">
         <div className="bg-white rounded-2xl shadow-lg p-1.5 flex gap-1" style={{ border: "0.5px solid #e5e3df" }}>
           {tabs.map(t => (
             <button key={t.id} onClick={() => setTab(t.id)}
@@ -4905,6 +4959,7 @@ function Dashboard({ project, onUpdate, onBack }) {
               <span>{t.icon}</span> <span>{t.label}</span>
             </button>
           ))}
+        </div>
         </div>
 
         {tab === "accueil" && (
