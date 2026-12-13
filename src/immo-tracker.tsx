@@ -278,25 +278,47 @@ async function signOutUser() {
 }
 
 // Retire cloudId (référence locale à la ligne Supabase) avant de stocker dans la colonne JSONB.
+// Retire aussi sharedRole (rôle de l'utilisateur courant sur un projet partagé avec lui) :
+// c'est une information propre à chaque utilisateur, elle ne doit pas être écrite dans le projet.
 function stripCloudId(project) {
-  const { cloudId, ...rest } = project;
+  const { cloudId, sharedRole, ...rest } = project;
   return rest;
 }
 
-async function fetchCloudProjects(userId) {
+// Horodatage de la dernière sauvegarde cloud, pour ne pas écraser une modification en cours
+// avec une actualisation qui reviendrait avec des données légèrement plus anciennes.
+let lastCloudWriteAt = 0;
+
+async function fetchCloudProjects(userId, opts = {}) {
   console.log(`[Supabase][projects] fetchCloudProjects → userId utilisé pour CHARGER = "${userId}" (table projects, filtre user_id = eq.${userId})`);
   if (!supabase) {
     console.warn("[Supabase][projects] fetchCloudProjects annulé : client non configuré.");
     return [];
   }
   try {
-    const { data, error } = await supabase.from("projects").select("*").eq("user_id", userId);
+    // Sans filtre user_id : les règles de sécurité (RLS) renvoient les projets de l'utilisateur
+    // ET ceux qui ont été partagés avec lui (voir supabase/sharing.sql).
+    const { data, error } = await supabase.from("projects").select("*");
     if (error) throw error;
     console.log(`[Supabase][projects] fetchCloudProjects OK → ${data?.length || 0} ligne(s) reçue(s) de Supabase :`,
       (data || []).map(row => ({ rowId: row.id, name: row.name, user_id: row.user_id, matchUserId: row.user_id === userId })));
-    return (data || []).map(row => ({ ...row.data, cloudId: row.id }));
+
+    // Rôles sur les projets d'autrui. Si la table de partage n'existe pas encore, on ignore
+    // l'erreur : l'app continue de fonctionner comme avant.
+    const roles = {};
+    if ((data || []).some(row => row.user_id !== userId)) {
+      const { data: shares, error: sharesError } = await supabase.from("project_shares").select("project_id, role, email");
+      if (sharesError) console.warn("[Supabase][projects] lecture des partages impossible :", sharesError);
+      (shares || []).forEach(s => { roles[s.project_id] = s.role; });
+    }
+    return (data || []).map(row => ({
+      ...row.data,
+      cloudId: row.id,
+      sharedRole: row.user_id !== userId ? (roles[row.id] || "editor") : null,
+    }));
   } catch (e) {
     console.error("[Supabase][projects] fetchCloudProjects ÉCHEC (fallback : aucun projet cloud chargé) :", e);
+    if (opts.throwOnError) throw e;
     return [];
   }
 }
@@ -327,7 +349,9 @@ async function insertCloudProject(project, userId) {
 // l'erreur est toujours loguée pour rester diagnosticable.
 async function updateCloudProject(project) {
   if (!supabase || !project.cloudId) return;
+  if (project.sharedRole === "viewer") return; // lecture seule : jamais de sauvegarde
   console.log("[Supabase][projects] updateCloudProject →", { cloudId: project.cloudId, name: project.name });
+  lastCloudWriteAt = Date.now();
   try {
     const { error } = await supabase
       .from("projects")
@@ -350,6 +374,64 @@ async function deleteCloudProject(cloudId) {
   } catch (e) {
     console.error("[Supabase][projects] deleteCloudProject ÉCHEC :", e);
   }
+}
+
+// ─── PARTAGE PAR INVITATION EMAIL ─────────────────────────────────────────────
+// Un projet est partagé en ajoutant l'email de la personne dans project_shares. Dès qu'elle
+// se connecte avec cet email, le projet apparaît dans sa liste (voir supabase/sharing.sql).
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+async function listProjectShares(cloudId) {
+  if (!supabase || !cloudId) return [];
+  const { data, error } = await supabase
+    .from("project_shares")
+    .select("id, email, role, created_at")
+    .eq("project_id", cloudId)
+    .order("created_at", { ascending: true });
+  if (error) {
+    console.error("[Supabase][shares] listProjectShares ÉCHEC :", error);
+    throw error;
+  }
+  return data || [];
+}
+
+async function addProjectShare(cloudId, email) {
+  const clean = String(email || "").trim().toLowerCase();
+  const { error } = await supabase.from("project_shares").insert({ project_id: cloudId, email: clean, role: "editor" });
+  if (error) {
+    console.error("[Supabase][shares] addProjectShare ÉCHEC :", error);
+    throw error;
+  }
+}
+
+async function removeProjectShare(shareId) {
+  const { error } = await supabase.from("project_shares").delete().eq("id", shareId);
+  if (error) {
+    console.error("[Supabase][shares] removeProjectShare ÉCHEC :", error);
+    throw error;
+  }
+}
+
+// Quitter un projet partagé avec soi : supprime l'invitation, pas le projet du propriétaire.
+async function leaveSharedProject(cloudId, email) {
+  if (!supabase || !cloudId || !email) return;
+  try {
+    const { error } = await supabase
+      .from("project_shares")
+      .delete()
+      .eq("project_id", cloudId)
+      .eq("email", String(email).toLowerCase());
+    if (error) throw error;
+  } catch (e) {
+    console.error("[Supabase][shares] leaveSharedProject ÉCHEC :", e);
+  }
+}
+
+function shareErrorMessage(error) {
+  const msg = String(error?.message || "");
+  if (error?.code === "23505" || /duplicate key/i.test(msg)) return "Cette personne a déjà accès au projet.";
+  if (error?.code === "42P01" || /project_shares/.test(msg)) return "Le partage n'est pas encore activé sur ce compte. Réessaie plus tard.";
+  return "Impossible de modifier le partage pour le moment. Réessaie dans un instant.";
 }
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
@@ -2489,8 +2571,19 @@ function MigrationModal({ count, onSync, onSkip, syncing }) {
   );
 }
 
-function ShareModal({ link, onClose }) {
+function ShareModal({ link, onClose, project, user }) {
   const [copied, setCopied] = useState(false);
+  const [shares, setShares] = useState([]);
+  const [loadingShares, setLoadingShares] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviting, setInviting] = useState(false);
+  const [inviteError, setInviteError] = useState("");
+  const [lastInvited, setLastInvited] = useState("");
+  const [messageCopied, setMessageCopied] = useState(false);
+
+  const isOwner = !!user && !!project?.cloudId && !project?.sharedRole;
+  const isGuest = !!project?.sharedRole;
+
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(link);
@@ -2498,10 +2591,68 @@ function ShareModal({ link, onClose }) {
       setTimeout(() => setCopied(false), 2000);
     } catch {}
   };
+
+  useEffect(() => {
+    if (!isOwner) return;
+    let cancelled = false;
+    setLoadingShares(true);
+    listProjectShares(project.cloudId)
+      .then(rows => { if (!cancelled) setShares(rows); })
+      .catch(e => { if (!cancelled) setInviteError(shareErrorMessage(e)); })
+      .finally(() => { if (!cancelled) setLoadingShares(false); });
+    return () => { cancelled = true; };
+  }, [isOwner, project?.cloudId]);
+
+  const invite = async () => {
+    const email = inviteEmail.trim().toLowerCase();
+    setInviteError("");
+    if (!EMAIL_RE.test(email)) { setInviteError("Cette adresse email ne semble pas valide."); return; }
+    if (email === String(user?.email || "").toLowerCase()) { setInviteError("C'est ton adresse : tu as déjà accès à ce projet."); return; }
+    setInviting(true);
+    try {
+      await addProjectShare(project.cloudId, email);
+      setShares(await listProjectShares(project.cloudId));
+      setInviteEmail("");
+      setLastInvited(email);
+    } catch (e) {
+      setInviteError(shareErrorMessage(e));
+    } finally {
+      setInviting(false);
+    }
+  };
+
+  const revoke = async (shareId) => {
+    setInviteError("");
+    try {
+      await removeProjectShare(shareId);
+      setShares(prev => prev.filter(s => s.id !== shareId));
+    } catch (e) {
+      setInviteError(shareErrorMessage(e));
+    }
+  };
+
+  const inviteMessage = lastInvited
+    ? `Je t'invite sur mon projet « ${project.name} » sur Cozimo. Connecte-toi avec ${lastInvited} sur ${window.location.origin} et il apparaîtra dans tes projets.`
+    : "";
+
+  const sendInviteMessage = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ text: inviteMessage });
+        return;
+      }
+    } catch { return; }
+    try {
+      await navigator.clipboard.writeText(inviteMessage);
+      setMessageCopied(true);
+      setTimeout(() => setMessageCopied(false), 2000);
+    } catch {}
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
       style={{ background: "rgba(0,0,0,0.5)" }} onClick={onClose}>
-      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl p-5" onClick={e => e.stopPropagation()}>
+      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl p-5" style={{ maxHeight: "88vh", overflowY: "auto" }} onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 mb-4">
           <h3 className="font-bold text-slate-800 text-base">🔗 Partager le projet</h3>
           <button onClick={onClose}
@@ -2509,15 +2660,72 @@ function ShareModal({ link, onClose }) {
             ✕
           </button>
         </div>
-        <p className="text-sm text-slate-500 mb-4">Ce lien permet de consulter votre projet en lecture seule.</p>
-        <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 mb-3">
-          <input readOnly value={link} onFocus={e => e.target.select()}
-            className="flex-1 bg-transparent text-xs text-slate-600 outline-none truncate" />
+
+        <div className="mb-5">
+          <div className="text-sm font-semibold text-slate-800 mb-1">👥 Inviter quelqu'un à modifier</div>
+          {isOwner ? (
+            <>
+              <p className="text-xs text-slate-500 mb-3">
+                La personne se connecte à Cozimo avec cet email et retrouve le projet dans sa liste. Elle peut le modifier comme toi.
+              </p>
+              <div className="flex gap-2 mb-2">
+                <input
+                  type="email" inputMode="email" autoCapitalize="none" autoCorrect="off"
+                  value={inviteEmail}
+                  onChange={e => setInviteEmail(e.target.value)}
+                  onKeyDown={e => { if (e.key === "Enter") invite(); }}
+                  placeholder="email@exemple.fr"
+                  className="flex-1 min-w-0 border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-blue-400" />
+                <button onClick={invite} disabled={inviting || !inviteEmail.trim()}
+                  className="flex-shrink-0 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-sm font-semibold transition-all">
+                  {inviting ? "…" : "Inviter"}
+                </button>
+              </div>
+              {inviteError && <p className="text-xs text-red-600 mb-2">{inviteError}</p>}
+              {lastInvited && (
+                <div className="bg-blue-50 rounded-xl px-3 py-2.5 mb-3">
+                  <p className="text-xs text-blue-800 mb-2">✓ {lastInvited} a maintenant accès au projet. Prévenez-la : aucun email n'est envoyé automatiquement.</p>
+                  <button onClick={sendInviteMessage}
+                    className="text-xs font-semibold text-blue-700 underline">
+                    {messageCopied ? "✓ Message copié" : "Envoyer un message d'invitation"}
+                  </button>
+                </div>
+              )}
+              {loadingShares && <p className="text-xs text-slate-400">Chargement…</p>}
+              {shares.length > 0 && (
+                <div className="flex flex-col gap-1.5">
+                  {shares.map(s => (
+                    <div key={s.id} className="flex items-center justify-between gap-2 bg-slate-50 rounded-xl px-3 py-2">
+                      <span className="text-xs text-slate-700 truncate">{s.email}</span>
+                      <button onClick={() => revoke(s.id)} className="flex-shrink-0 text-xs text-red-500 hover:text-red-700 font-semibold">
+                        Retirer
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : isGuest ? (
+            <p className="text-xs text-slate-500">Ce projet t'a été partagé. Seul son propriétaire peut inviter d'autres personnes.</p>
+          ) : user ? (
+            <p className="text-xs text-slate-500">Ce projet est enregistré sur cet appareil uniquement. Il doit être sauvegardé dans ton compte pour pouvoir être partagé.</p>
+          ) : (
+            <p className="text-xs text-slate-500">Crée un compte ou connecte-toi (un simple lien par email suffit) pour inviter d'autres personnes sur ce projet.</p>
+          )}
         </div>
-        <button onClick={copyLink}
-          className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-all">
-          {copied ? "✓ Lien copié !" : "Copier le lien"}
-        </button>
+
+        <div className="border-t border-slate-100 pt-4">
+          <div className="text-sm font-semibold text-slate-800 mb-1">👁️ Lien en lecture seule</div>
+          <p className="text-xs text-slate-500 mb-3">Ce lien permet de consulter votre projet, sans compte et sans pouvoir le modifier.</p>
+          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 mb-3">
+            <input readOnly value={link} onFocus={e => e.target.select()}
+              className="flex-1 bg-transparent text-xs text-slate-600 outline-none truncate" />
+          </div>
+          <button onClick={copyLink}
+            className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-semibold transition-all">
+            {copied ? "✓ Lien copié !" : "Copier le lien"}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -3098,7 +3306,7 @@ function ProjectCard({ project, onOpen, menuOpen, onToggleMenu, onRename, onArch
                       className="text-xs font-semibold px-1.5 rounded-full flex-shrink-0"
                       style={project.cloudId ? { background: "#dbeafe", color: "#1d4ed8" } : { background: "#f1f5f9", color: "#475569" }}
                     >
-                      {project.cloudId ? "☁️ Cloud" : "💾 Local"}
+                      {project.sharedRole ? "👥 Partagé" : project.cloudId ? "☁️ Cloud" : "💾 Local"}
                     </span>
                   )}
                 </div>
@@ -4795,7 +5003,7 @@ const DASHBOARD_TABS_BASE = [
 ];
 const BIENS_TAB = { id: "biens", label: "Biens", icon: "🏘️" };
 
-function Dashboard({ project, onUpdate, onBack }) {
+function Dashboard({ project, onUpdate, onBack, user }) {
   const [tab, setTab] = useState("accueil");
   const [infoStep, setInfoStep] = useState(null);
   const [proStep, setProStep] = useState(null);
@@ -4922,7 +5130,7 @@ function Dashboard({ project, onUpdate, onBack }) {
       <InfoModal step={infoStep} onClose={() => setInfoStep(null)} />
       <ProModal step={proStep} proType={proStep ? detectProType(proStep) : null} onClose={() => setProStep(null)} />
       {promptOpen && <PromptModal project={project} onClose={() => setPromptOpen(false)} />}
-      {shareOpen && <ShareModal link={shareLink} onClose={() => setShareOpen(false)} />}
+      {shareOpen && <ShareModal link={shareLink} onClose={() => setShareOpen(false)} project={project} user={user} />}
       {/* Header */}
       <div className="text-white px-5 pt-8 pb-16" style={{ background: "#1a1a2e" }}>
         <div className="max-w-2xl mx-auto">
@@ -5292,6 +5500,38 @@ export default function App() {
     return () => sub?.subscription?.unsubscribe();
   }, []);
 
+  // Actualise les projets cloud quand on revient sur l'application (par exemple après qu'un
+  // collaborateur a modifié un projet partagé). Si une sauvegarde vient de partir, ou si la
+  // lecture échoue, on ne touche à rien pour ne jamais écraser un travail en cours.
+  useEffect(() => {
+    if (!user?.id || !supabase) return;
+    const refresh = async () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastCloudWriteAt < 10000) return;
+      let cloud;
+      try {
+        cloud = await fetchCloudProjects(user.id, { throwOnError: true });
+      } catch { return; }
+      if (Date.now() - lastCloudWriteAt < 10000) return;
+      setProjects(prev => {
+        const localOnly = prev.filter(p => !p.cloudId && !cloud.some(cp => cp.id === p.id));
+        const merged = [
+          ...cloud.map(cp => {
+            const existing = prev.find(p => p.cloudId === cp.cloudId);
+            return existing && JSON.stringify(existing) === JSON.stringify(cp) ? existing : cp;
+          }),
+          ...localOnly,
+        ];
+        const unchanged = merged.length === prev.length && merged.every((p, i) => p === prev[i]);
+        if (unchanged) return prev;
+        persist(merged, activeIdRef.current);
+        return merged;
+      });
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [user?.id]);
+
   useEffect(() => {
     const shareParam = new URLSearchParams(window.location.search).get("share");
     let sharedOk = false;
@@ -5475,7 +5715,11 @@ export default function App() {
     setProjects(next);
     setActiveId(nextActive);
     persist(next, nextActive);
-    if (user && target?.cloudId) deleteCloudProject(target.cloudId);
+    if (user && target?.cloudId) {
+      // Projet partagé avec moi : je le quitte, je ne le supprime pas chez son propriétaire.
+      if (target.sharedRole) leaveSharedProject(target.cloudId, user.email);
+      else deleteCloudProject(target.cloudId);
+    }
   };
 
   const updateActiveProject = useCallback((updater) => {
@@ -5558,7 +5802,7 @@ export default function App() {
   } else if (screen === "new-details") {
     content = <NewProjectDetailsScreen type={draftType} onCreate={createProject} onBack={() => setScreen("new-type")} />;
   } else if (screen === "dashboard" && activeProject) {
-    content = <Dashboard project={activeProject} onUpdate={updateActiveProject} onBack={openProjectsList} />;
+    content = <Dashboard project={activeProject} onUpdate={updateActiveProject} onBack={openProjectsList} user={user} />;
   } else if (screen === "inspirations") {
     content = (
       <InspirationsScreen
