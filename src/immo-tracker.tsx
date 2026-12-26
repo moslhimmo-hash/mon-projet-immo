@@ -265,6 +265,16 @@ async function signInWithMagicLink(email: string) {
   }
 }
 
+// Connexion par code à 8 chiffres reçu par email : alternative au lien magique, utile quand
+// la messagerie (souvent en entreprise) ouvre les liens avant l'utilisateur et les invalide.
+async function verifyEmailCode(email: string, code: string) {
+  const { error } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
+  if (error) {
+    console.error("[Supabase][auth] verifyEmailCode ÉCHEC :", error);
+    throw new Error("Code invalide ou expiré. Vérifiez-le ou demandez-en un nouveau.");
+  }
+}
+
 async function signOutUser() {
   if (!supabase) return;
   console.log("[Supabase][auth] signOut →");
@@ -2349,6 +2359,9 @@ function AuthModal({ onClose, defaultTab = "signup" }) {
   const [magicLoading, setMagicLoading] = useState(false);
   const [magicInfo, setMagicInfo] = useState("");
   const [magicError, setMagicError] = useState("");
+  const [magicSent, setMagicSent] = useState(false);
+  const [magicCode, setMagicCode] = useState("");
+  const [magicVerifying, setMagicVerifying] = useState(false);
 
   const switchTab = (t) => {
     setTab(t);
@@ -2478,7 +2491,7 @@ function AuthModal({ onClose, defaultTab = "signup" }) {
             {tab === "magic" ? (
               <div className="flex flex-col gap-3">
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Entrez votre email : vous recevrez un lien de connexion instantané, sans mot de passe.
+                  Entrez votre email : vous recevrez un lien de connexion et un code, sans mot de passe.
                 </p>
                 <Input label="Email" value={magicEmail} onChange={v => { setMagicEmail(v); setMagicError(""); setMagicInfo(""); }} type="email" placeholder="vous@exemple.fr" />
                 {magicError && <p className="text-xs text-red-500">{magicError}</p>}
@@ -2490,7 +2503,8 @@ function AuthModal({ onClose, defaultTab = "signup" }) {
                     setMagicLoading(true);
                     try {
                       await signInWithMagicLink(magicEmail.trim());
-                      setMagicInfo("✅ Lien envoyé ! Vérifiez votre boîte mail et cliquez sur le lien pour vous connecter.");
+                      setMagicSent(true);
+                      setMagicInfo("✅ Email envoyé ! Cliquez sur le lien, ou saisissez ci-dessous le code à 8 chiffres reçu.");
                     } catch (e) {
                       setMagicError(e.message || "Une erreur est survenue.");
                     } finally {
@@ -2499,8 +2513,32 @@ function AuthModal({ onClose, defaultTab = "signup" }) {
                   }}
                   disabled={magicLoading}
                   className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold transition-all disabled:opacity-50">
-                  {magicLoading ? "Envoi…" : "Recevoir mon lien de connexion"}
+                  {magicLoading ? "Envoi…" : magicSent ? "Renvoyer un email" : "Recevoir mon lien de connexion"}
                 </button>
+                {magicSent && (
+                  <div className="flex flex-col gap-2 bg-slate-50 rounded-xl p-3">
+                    <Input label="Code reçu par email" value={magicCode}
+                      onChange={v => { setMagicCode(v.replace(/\D/g, "").slice(0, 8)); setMagicError(""); }}
+                      placeholder="12345678" />
+                    <button
+                      onClick={async () => {
+                        setMagicError("");
+                        if (magicCode.length !== 8) { setMagicError("Le code contient 8 chiffres."); return; }
+                        setMagicVerifying(true);
+                        try {
+                          await verifyEmailCode(magicEmail.trim(), magicCode);
+                        } catch (e) {
+                          setMagicError(e.message || "Une erreur est survenue.");
+                        } finally {
+                          setMagicVerifying(false);
+                        }
+                      }}
+                      disabled={magicVerifying || magicCode.length !== 8}
+                      className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-bold transition-all disabled:opacity-50">
+                      {magicVerifying ? "Vérification…" : "Valider le code"}
+                    </button>
+                  </div>
+                )}
                 <button onClick={onClose}
                   className="w-full py-2 text-slate-400 hover:text-slate-600 text-xs font-semibold transition-all">
                   Continuer sans compte
