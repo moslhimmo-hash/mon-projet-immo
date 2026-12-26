@@ -287,6 +287,43 @@ async function signOutUser() {
   }
 }
 
+// ─── RGPD : export et suppression des données ────────────────────────────────
+async function exportUserData(user, projects, inspirations) {
+  let partages = [];
+  if (supabase) {
+    try {
+      const { data } = await supabase.from("project_shares").select("project_id, email, role, created_at");
+      partages = data || [];
+    } catch (e) {
+      console.warn("[Supabase][rgpd] lecture des partages impossible pour l'export :", e);
+    }
+  }
+  const payload = {
+    exporte_le: new Date().toISOString(),
+    compte: { email: user.email },
+    projets: projects,
+    inspirations,
+    partages,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `cozimo-mes-donnees-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function deleteMyAccountRemote() {
+  const { error } = await supabase.rpc("delete_my_account");
+  if (error) {
+    console.error("[Supabase][rgpd] delete_my_account ÉCHEC :", error);
+    throw new Error("La suppression du compte a échoué. Réessayez dans un instant.");
+  }
+}
+
 // Retire cloudId (référence locale à la ligne Supabase) avant de stocker dans la colonne JSONB.
 // Retire aussi sharedRole (rôle de l'utilisateur courant sur un projet partagé avec lui) :
 // c'est une information propre à chaque utilisateur, elle ne doit pas être écrite dans le projet.
@@ -3454,10 +3491,98 @@ function AccountBanner({ onOpenAuth, onDismiss }) {
   );
 }
 
+function AccountModal({ user, projects, inspirations, onClose, onDeleteAccount }) {
+  const [exporting, setExporting] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState("");
+
+  const doExport = async () => {
+    setExporting(true);
+    setError("");
+    try {
+      await exportUserData(user, projects, inspirations);
+    } catch (e) {
+      setError("L'export a échoué. Réessayez dans un instant.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const doDelete = async () => {
+    setDeleting(true);
+    setError("");
+    try {
+      await onDeleteAccount();
+      onClose();
+    } catch (e) {
+      setError(e.message || "La suppression du compte a échoué.");
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
+      style={{ background: "rgba(0,0,0,0.5)" }} onClick={onClose}>
+      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl p-5" style={{ maxHeight: "88vh", overflowY: "auto" }} onClick={e => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3 mb-1">
+          <h3 className="font-bold text-slate-800 text-base">👤 Mon compte</h3>
+          <button onClick={onClose}
+            className="flex-shrink-0 w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 transition-all text-sm">
+            ✕
+          </button>
+        </div>
+        <p className="text-xs text-slate-500 mb-5 truncate">{user.email}</p>
+
+        <div className="mb-5">
+          <div className="text-sm font-semibold text-slate-800 mb-1">📥 Exporter mes données</div>
+          <p className="text-xs text-slate-500 mb-3">
+            Télécharge un fichier avec tes projets, tes inspirations et les partages en cours, dans un format lisible par un autre outil.
+          </p>
+          <button onClick={doExport} disabled={exporting}
+            className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-sm font-semibold transition-all">
+            {exporting ? "Préparation…" : "Télécharger mes données"}
+          </button>
+        </div>
+
+        <div className="border-t border-slate-100 pt-4">
+          <div className="text-sm font-semibold text-red-600 mb-1">🗑️ Supprimer mon compte</div>
+          {!showDelete ? (
+            <>
+              <p className="text-xs text-slate-500 mb-3">
+                Supprime ton compte et tous tes projets enregistrés dans le cloud, ainsi que les accès que tu as donnés ou reçus. Cette action est définitive.
+              </p>
+              <button onClick={() => setShowDelete(true)}
+                className="w-full py-2.5 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-sm font-semibold transition-all">
+                Supprimer mon compte…
+              </button>
+            </>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Les projets des personnes avec qui tu partageais ne sont pas touchés. Les projets enregistrés uniquement sur cet appareil restent sur cet appareil. Pense à exporter tes données avant.
+              </p>
+              <Input label="Tape SUPPRIMER pour confirmer" value={confirmText}
+                onChange={v => { setConfirmText(v); setError(""); }} placeholder="SUPPRIMER" />
+              <button onClick={doDelete} disabled={deleting || confirmText.trim().toUpperCase() !== "SUPPRIMER"}
+                className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white text-sm font-bold transition-all">
+                {deleting ? "Suppression…" : "Supprimer définitivement mon compte"}
+              </button>
+            </div>
+          )}
+        </div>
+        {error && <p className="text-xs text-red-600 mt-3">{error}</p>}
+      </div>
+    </div>
+  );
+}
+
 function ProjectsScreen({
   projects, onOpen, onCreate, onInspirations, onLegal, onRename, onArchive, onDelete,
-  user, onOpenAuth, onSignOut,
+  user, onOpenAuth, onSignOut, inspirations, onDeleteAccount,
 }) {
+  const [accountOpen, setAccountOpen] = useState(false);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [renamingProject, setRenamingProject] = useState(null);
   const [showArchived, setShowArchived] = useState(false);
@@ -3474,6 +3599,10 @@ function ProjectsScreen({
 
   return (
     <div className="min-h-screen" style={{ background: "#f8f7f5" }} onClick={closeMenu}>
+      {accountOpen && user && (
+        <AccountModal user={user} projects={projects} inspirations={inspirations || []}
+          onClose={() => setAccountOpen(false)} onDeleteAccount={onDeleteAccount} />
+      )}
       <div className="text-white px-5 pt-8 pb-12" style={{ background: "#1a1a2e" }}>
         <div className="max-w-2xl mx-auto">
           <div className="flex items-start justify-between gap-3 mb-2">
@@ -3485,7 +3614,8 @@ function ProjectsScreen({
             </div>
             {user ? (
               <div className="flex items-center gap-2 flex-shrink-0 mt-2">
-                <span className="text-xs text-slate-400 truncate max-w-[140px]">{user.email}</span>
+                <button onClick={() => setAccountOpen(true)} title="Mon compte"
+                  className="text-xs text-slate-400 hover:text-white truncate max-w-[140px] transition-all">{user.email}</button>
                 <button onClick={onSignOut} className="text-xs text-slate-400 hover:text-white transition-all whitespace-nowrap">
                   Se déconnecter
                 </button>
@@ -5789,6 +5919,13 @@ export default function App() {
     setMigrationCandidates(null);
     clearCloudProjectsFromMemory("bouton Se déconnecter");
   };
+  const handleDeleteAccount = async () => {
+    await deleteMyAccountRemote();
+    await signOutUser();
+    setUser(null);
+    setMigrationCandidates(null);
+    clearCloudProjectsFromMemory("suppression du compte");
+  };
   const syncMigration = async () => {
     if (!user || !migrationCandidates) return;
     console.log(`[Supabase][app] Migration → envoi de ${migrationCandidates.length} projet(s) local/aux vers le cloud…`);
@@ -5865,6 +6002,8 @@ export default function App() {
         user={user}
         onOpenAuth={openAuthModal}
         onSignOut={handleSignOut}
+        inspirations={inspirations}
+        onDeleteAccount={handleDeleteAccount}
       />
     );
   }
