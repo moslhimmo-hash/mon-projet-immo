@@ -507,10 +507,10 @@ const IMPORTANCE = {
 
 // Palette cyclique utilisée pour distinguer visuellement les badges projet (inspirations, etc.)
 const PROJECT_COLORS = [
-  { color: "#1d4ed8", bg: "#dbeafe" },
+  { color: "#8B2742", bg: "#F0E2DF" },
   { color: "#047857", bg: "#d1fae5" },
   { color: "#b45309", bg: "#fef3c7" },
-  { color: "#7c3aed", bg: "#ede9fe" },
+  { color: "#6E2C5A", bg: "#F1E4EE" },
   { color: "#be185d", bg: "#fce7f3" },
   { color: "#0e7490", bg: "#cffafe" },
   { color: "#b91c1c", bg: "#fee2e2" },
@@ -524,7 +524,7 @@ function projectColor(projects, projectId) {
 
 const CONTACT_STATUSES = [
   { value: "a_contacter", label: "À contacter", icon: "🟡", bg: "#fef3c7", color: "#92400e" },
-  { value: "en_discussion", label: "En discussion", icon: "🔵", bg: "#dbeafe", color: "#1e40af" },
+  { value: "en_discussion", label: "En discussion", icon: "🔵", bg: "#F0E2DF", color: "#1e40af" },
   { value: "valide", label: "Validé", icon: "🟢", bg: "#d1fae5", color: "#047857" },
   { value: "ecarte", label: "Écarté", icon: "🔴", bg: "#fee2e2", color: "#b91c1c" },
 ];
@@ -541,10 +541,10 @@ const CONTACT_ROLES = [
 
 const JOURNAL_TYPES = {
   etape: { label: "Étape accomplie", icon: "✅", color: "#047857", bg: "#d1fae5" },
-  note: { label: "Note personnelle", icon: "📝", color: "#1d4ed8", bg: "#dbeafe" },
-  document: { label: "Document reçu", icon: "📄", color: "#7c3aed", bg: "#ede9fe" },
+  note: { label: "Note personnelle", icon: "📝", color: "#8B2742", bg: "#F0E2DF" },
+  document: { label: "Document reçu", icon: "📄", color: "#6E2C5A", bg: "#F1E4EE" },
   rdv: { label: "RDV", icon: "📅", color: "#b45309", bg: "#fef3c7" },
-  autre: { label: "Autre", icon: "🔖", color: "#475569", bg: "#f1f5f9" },
+  autre: { label: "Autre", icon: "🔖", color: "#475569", bg: "#F2E9E6" },
 };
 
 const JOURNAL_TYPE_OPTIONS = Object.entries(JOURNAL_TYPES).map(([value, v]) => ({ value, label: `${v.icon} ${v.label}` }));
@@ -1340,18 +1340,18 @@ const phaseColors = {
   "Préparer": "#f59e0b",
   "Recherche locataire": "#0ea5e9",
   "Recherche": "#06b6d4",
-  "Visites": "#3b82f6",
+  "Visites": "#A3394F",
   "Offre": "#f97316",
-  "Compromis": "#8b5cf6",
+  "Compromis": "#8A4A78",
   "Prêt": "#ec4899",
   "Notaire": "#6366f1",
   "Installation": "#10b981",
-  "Travaux (optionnel)": "#64748b",
+  "Travaux (optionnel)": "#6B4A57",
   "Préparation": "#f59e0b",
-  "Mise en vente": "#3b82f6",
+  "Mise en vente": "#A3394F",
   "Finalisation": "#10b981",
   "Terrain": "#a16207",
-  "Architecte": "#7c3aed",
+  "Architecte": "#6E2C5A",
   "Permis": "#0891b2",
   "Financement": "#ec4899",
   "Chantier": "#f97316",
@@ -1359,7 +1359,7 @@ const phaseColors = {
   "Définir projet": "#f59e0b",
   "Devis": "#06b6d4",
   "Stratégie": "#84cc16",
-  "Constitution": "#8b5cf6",
+  "Constitution": "#8A4A78",
   "Acquisition": "#6366f1",
   "Gestion": "#14b8a6",
   "Bail": "#f97316",
@@ -2349,9 +2349,9 @@ async function generateProjectPDF(project) {
 
 // ─── COMPONENTS ───────────────────────────────────────────────────────────────
 function CozimoLogo({ width = 160, height = 48, dark = false, color = null }) {
-  const fill = color || (dark ? "#1a1a2e" : "white");
+  const fill = color || (dark ? "#2E1220" : "white");
   return (
-    <svg width={width} height={height} viewBox="0 0 160 48" xmlns="http://www.w3.org/2000/svg">
+    <svg className="cz-logo" width={width} height={height} viewBox="0 0 160 48" xmlns="http://www.w3.org/2000/svg">
       <text x="0" y="38" fontFamily="Outfit, sans-serif" fontSize="40" fontWeight="600" fill={fill}>C</text>
       <text x="26" y="38" fontFamily="Outfit, sans-serif" fontSize="40" fontWeight="600" fill={fill}>o</text>
       <text x="52" y="38" fontFamily="Outfit, sans-serif" fontSize="40" fontWeight="600" fill={fill}>z</text>
@@ -2879,7 +2879,7 @@ function ProModal({ step, proType, onClose }) {
         <div className="px-5 pt-4">
           <button onClick={() => openNearMeSearch(pro.searchTerm)}
             className="w-full py-2.5 rounded-xl text-white text-sm font-bold transition-all hover:opacity-90"
-            style={{ background: "#2563eb" }}>
+            style={{ background: "#8B2742" }}>
             📍 Trouver près de moi
           </button>
         </div>
@@ -3047,7 +3047,7 @@ function Tag({ children, color }) {
   );
 }
 
-function ProgressBar({ value, max, color = "#2563eb" }) {
+function ProgressBar({ value, max, color = "#8B2742" }) {
   const pct = max ? Math.round((value / max) * 100) : 0;
   return (
     <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
@@ -3061,7 +3061,7 @@ function ProgressBar({ value, max, color = "#2563eb" }) {
 
 function Card({ children, className = "" }) {
   return (
-    <div className={`bg-white rounded-2xl shadow-sm p-5 ${className}`} style={{ border: "0.5px solid #e5e3df" }}>
+    <div className={`bg-white rounded-2xl shadow-sm p-5 ${className}`} style={{ border: "0.5px solid #E6D9D6" }}>
       {children}
     </div>
   );
@@ -3468,7 +3468,7 @@ function TypeCarousel({ onSelect }) {
 function NewProjectTypeScreen({ onSelect, onBack, onLegal }) {
   const isHome = !onBack;
   return (
-    <div className="min-h-screen relative" style={{ background: "#F8F3F1", color: HOME_INK, fontFamily: "Outfit, system-ui, sans-serif", paddingTop: "3rem" }}>
+    <div className="min-h-screen relative" style={{ background: "#F8F3F1", color: HOME_INK, fontFamily: "Fraunces, Georgia, serif", paddingTop: "3rem" }}>
       <BrickBackground />
       <div className="relative" style={{ zIndex: 1 }}>
         <div className="flex flex-col items-center px-5 pb-6">
@@ -3508,7 +3508,7 @@ function NewProjectDetailsScreen({ type, onCreate, onBack }) {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-6"
-      style={{ background: "#1a1a2e" }}>
+      style={{ background: "#2E1220" }}>
       <div className="max-w-md w-full">
         <button onClick={onBack} className="text-slate-400 hover:text-white text-xs mb-6 transition-all">
           ← Changer de type
@@ -3782,7 +3782,7 @@ function ProjectsScreen({
   };
 
   return (
-    <div className="min-h-screen relative" style={{ background: "#F8F3F1", color: HOME_INK, fontFamily: "Outfit, system-ui, sans-serif" }} onClick={closeMenu}>
+    <div className="min-h-screen relative" style={{ background: "#F8F3F1", color: HOME_INK, fontFamily: "Fraunces, Georgia, serif" }} onClick={closeMenu}>
       <BrickBackground />
       <div className="relative" style={{ zIndex: 1 }}>
         {accountOpen && user && (
@@ -3855,7 +3855,7 @@ function ProjectsScreen({
 function LegalSection({ title, children }) {
   return (
     <Card>
-      <h2 className="text-xs font-bold uppercase tracking-wide mb-3" style={{ color: "#2563eb" }}>{title}</h2>
+      <h2 className="text-xs font-bold uppercase tracking-wide mb-3" style={{ color: "#8B2742" }}>{title}</h2>
       <div className="flex flex-col gap-2 text-sm text-slate-600 leading-relaxed">{children}</div>
     </Card>
   );
@@ -3863,12 +3863,12 @@ function LegalSection({ title, children }) {
 
 function LegalScreen({ onBack }) {
   return (
-    <div className="min-h-screen" style={{ background: "#f8f7f5" }}>
+    <div className="min-h-screen" style={{ background: "#F8F3F1" }}>
       <div className="max-w-2xl mx-auto px-5 py-8">
         <button onClick={onBack} className="text-slate-400 hover:text-slate-600 text-xs mb-6 transition-all">
           ← Retour
         </button>
-        <h1 className="text-2xl font-bold mb-6" style={{ color: "#1a1a2e" }}>Mentions légales</h1>
+        <h1 className="text-2xl font-bold mb-6" style={{ color: "#2E1220" }}>Mentions légales</h1>
         <div className="flex flex-col gap-4">
           <LegalSection title="Mentions légales">
             <p>Éditeur : [NOM COMPLET À REMPLACER]</p>
@@ -3955,8 +3955,8 @@ function SharedProjectScreen({ data, onCreateOwn }) {
   const journal = [...(data.journal || [])].sort((a, b2) => (a.date < b2.date ? 1 : -1));
 
   return (
-    <div className="min-h-screen" style={{ background: "#f8f7f5" }}>
-      <div className="text-white px-5 pt-8 pb-10" style={{ background: "#1a1a2e" }}>
+    <div className="min-h-screen" style={{ background: "#F8F3F1" }}>
+      <div className="text-white px-5 pt-8 pb-10" style={{ background: "#2E1220" }}>
         <div className="max-w-2xl mx-auto">
           <div className="mb-4"><CozimoLogo width={90} height={27} /></div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold mb-4"
@@ -3969,7 +3969,7 @@ function SharedProjectScreen({ data, onCreateOwn }) {
             <span className="text-slate-300">Progression</span>
             <span className="text-white font-bold">{done}/{allSteps.length} étapes</span>
           </div>
-          <ProgressBar value={done} max={allSteps.length} color="#3b82f6" />
+          <ProgressBar value={done} max={allSteps.length} color="#A3394F" />
         </div>
       </div>
 
@@ -4160,14 +4160,14 @@ function InspirationsScreen({ inspirations, projects, onBack, onSave, onDelete }
   };
 
   return (
-    <div className="min-h-screen" style={{ background: "#f8f7f5" }}>
-      <div className="text-white px-5 pt-8 pb-12" style={{ background: "#1a1a2e" }}>
+    <div className="min-h-screen" style={{ background: "#F8F3F1" }}>
+      <div className="text-white px-5 pt-8 pb-12" style={{ background: "#2E1220" }}>
         <div className="max-w-2xl mx-auto">
           <button onClick={onBack} className="text-slate-400 hover:text-white text-xs mb-4 transition-all">
             ← Mes projets
           </button>
           <div className="flex items-center gap-3 mb-2">
-            <div className="flex items-center justify-center flex-shrink-0" style={{ width: 40, height: 40, background: "#2563eb", borderRadius: "10px" }}>
+            <div className="flex items-center justify-center flex-shrink-0" style={{ width: 40, height: 40, background: "#8B2742", borderRadius: "10px" }}>
               <span style={{ fontSize: 20 }}>💡</span>
             </div>
             <h1 className="text-2xl font-bold">Inspirations</h1>
@@ -4264,7 +4264,7 @@ function GenericBudgetTab({ project, onUpdate }) {
   // Récapitulatif final
   const resteDisponible = budgetTotal - totalAcquisition - totalInstallation;
   const restePct = budgetTotal > 0 ? (resteDisponible / budgetTotal) * 100 : null;
-  let recapColor = "#64748b", recapBg = "#f1f5f9";
+  let recapColor = "#6B4A57", recapBg = "#F2E9E6";
   if (budgetTotal > 0) {
     if (resteDisponible < 0) { recapColor = "#b91c1c"; recapBg = "#fee2e2"; }
     else if (restePct <= 10) { recapColor = "#b45309"; recapBg = "#fef3c7"; }
@@ -4367,10 +4367,10 @@ function BudgetTopIndicators({ budgetTotal, dejaEngage, resteDisponible, alert }
     danger: { bg: "#fee2e2", color: "#b91c1c" },
     warning: { bg: "#fef3c7", color: "#b45309" },
     ok: { bg: "#d1fae5", color: "#047857" },
-    neutral: { bg: "#f8f7f5", color: "#64748b" },
+    neutral: { bg: "#F8F3F1", color: "#6B4A57" },
   };
   const ac = ALERT_COLORS[alert.level];
-  const cardStyle = { border: "0.5px solid #e5e3df", background: "white" };
+  const cardStyle = { border: "0.5px solid #E6D9D6", background: "white" };
   return (
     <div className="grid grid-cols-2 gap-3">
       <div className="rounded-2xl shadow-sm p-4" style={cardStyle}>
@@ -4383,7 +4383,7 @@ function BudgetTopIndicators({ budgetTotal, dejaEngage, resteDisponible, alert }
       </div>
       <div className="rounded-2xl shadow-sm p-4" style={cardStyle}>
         <div className="text-xs text-slate-400 mb-1">📋 Reste disponible</div>
-        <div className="text-lg font-bold truncate" style={{ color: resteDisponible < 0 ? "#b91c1c" : "#1a1a2e" }}>{fmt(resteDisponible)}</div>
+        <div className="text-lg font-bold truncate" style={{ color: resteDisponible < 0 ? "#b91c1c" : "#2E1220" }}>{fmt(resteDisponible)}</div>
       </div>
       <div className="rounded-2xl shadow-sm p-4" style={{ background: ac.bg, border: `0.5px solid ${ac.color}33` }}>
         <div className="text-xs mb-1" style={{ color: ac.color }}>⚠️ Alerte</div>
@@ -4398,7 +4398,7 @@ function BudgetTopIndicators({ budgetTotal, dejaEngage, resteDisponible, alert }
 function SituationNetteCard({ puissanceAchat, coutTotalProjet, mensualiteTotale, epargneRestante, epargneAjouteeRef }) {
   const insuffisante = epargneRestante < 5000;
   const danger = epargneRestante < 0;
-  const cardStyle = { border: "0.5px solid #e5e3df", background: "white" };
+  const cardStyle = { border: "0.5px solid #E6D9D6", background: "white" };
   const scrollToEpargneAjoutee = () => {
     if (epargneAjouteeRef?.current) {
       epargneAjouteeRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -4425,7 +4425,7 @@ function SituationNetteCard({ puissanceAchat, coutTotalProjet, mensualiteTotale,
         </div>
         <div className="rounded-2xl shadow-sm p-4" style={cardStyle}>
           <div className="text-xs text-slate-400 mb-1">🏦 Mon épargne restante</div>
-          <div className="text-lg font-bold truncate" style={{ color: danger ? "#b91c1c" : "#1a1a2e" }}>{fmt(epargneRestante)}</div>
+          <div className="text-lg font-bold truncate" style={{ color: danger ? "#b91c1c" : "#2E1220" }}>{fmt(epargneRestante)}</div>
         </div>
       </div>
       {insuffisante && (
@@ -5221,7 +5221,7 @@ function ComparatorTable({ biens, group, onBack }) {
             <tr>
               <td className="text-xs font-bold text-slate-700 p-2">Score global</td>
               {scores.map((s, i) => (
-                <td key={i} className="p-2 font-bold rounded-lg" style={{ background: "#dbeafe", color: "#1d4ed8" }}>
+                <td key={i} className="p-2 font-bold rounded-lg" style={{ background: "#F0E2DF", color: "#8B2742" }}>
                   {s != null ? `${s.toFixed(1)}/10` : "—"}
                 </td>
               ))}
@@ -5456,13 +5456,13 @@ function Dashboard({ project, onUpdate, onBack, user }) {
   };
 
   return (
-    <div className="min-h-screen" style={{ background: "#f8f7f5" }}>
+    <div className="min-h-screen" style={{ background: "#F8F3F1" }}>
       <InfoModal step={infoStep} onClose={() => setInfoStep(null)} />
       <ProModal step={proStep} proType={proStep ? detectProType(proStep) : null} onClose={() => setProStep(null)} />
       {promptOpen && <PromptModal project={project} onClose={() => setPromptOpen(false)} />}
       {shareOpen && <ShareModal link={shareLink} onClose={() => setShareOpen(false)} project={project} user={user} />}
       {/* Header */}
-      <div className="text-white px-5 pt-8 pb-16" style={{ background: "#1a1a2e" }}>
+      <div className="text-white px-5 pt-8 pb-16" style={{ background: "#2E1220" }}>
         <div className="max-w-2xl mx-auto">
           <div className="mb-4"><CozimoLogo width={90} height={27} /></div>
           <button onClick={onBack} className="text-slate-400 hover:text-white text-xs mb-4 transition-all">
@@ -5482,15 +5482,15 @@ function Dashboard({ project, onUpdate, onBack, user }) {
             <span className="text-slate-300">Progression</span>
             <span className="text-white font-bold">{done}/{allSteps.length} étapes</span>
           </div>
-          <ProgressBar value={done} max={allSteps.length} color="#3b82f6" />
+          <ProgressBar value={done} max={allSteps.length} color="#A3394F" />
           <div className="mt-2 text-right text-xs text-blue-300 font-semibold">{pct}% complété</div>
         </div>
       </div>
 
       <div className="max-w-2xl mx-auto px-5 -mt-8 pb-10 flex flex-col gap-4">
         {/* Tabs — sticky sous le header */}
-        <div className="sticky top-0 z-10 bg-[#f8f7f5] pt-2 pb-1 -mx-5 px-5">
-        <div className="bg-white rounded-2xl shadow-lg p-1.5 flex gap-1" style={{ border: "0.5px solid #e5e3df" }}>
+        <div className="sticky top-0 z-10 bg-[#F8F3F1] pt-2 pb-1 -mx-5 px-5">
+        <div className="bg-white rounded-2xl shadow-lg p-1.5 flex gap-1" style={{ border: "0.5px solid #E6D9D6" }}>
           {tabs.map(t => (
             <button key={t.id} onClick={() => setTab(t.id)}
               className={`flex-1 flex items-center justify-center gap-1 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${tab === t.id ? "bg-blue-600 text-white shadow" : "text-slate-500 hover:bg-slate-50"}`}>
@@ -5525,7 +5525,7 @@ function Dashboard({ project, onUpdate, onBack, user }) {
                     <button
                       onClick={() => setInfoStep(nextStep)}
                       className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-                      style={{ background: "#e0f2fe", color: "#0369a1" }}
+                      style={{ background: "#F0E2DF", color: "#0369a1" }}
                       title="Plus d'infos">
                       i
                     </button>
@@ -5538,7 +5538,7 @@ function Dashboard({ project, onUpdate, onBack, user }) {
 
             <button onClick={() => setPromptOpen(true)}
               className="w-full py-3 rounded-xl text-white text-sm font-bold transition-all hover:opacity-90"
-              style={{ background: "#2563eb" }}>
+              style={{ background: "#8B2742" }}>
               📋 Générer un prompt IA
             </button>
 
@@ -5622,7 +5622,7 @@ function Dashboard({ project, onUpdate, onBack, user }) {
                               <button
                                 onClick={() => openDeadlineEditor(s.id)}
                                 className="w-5 h-5 rounded-full flex items-center justify-center text-xs transition-all flex-shrink-0"
-                                style={{ background: deadline ? "#fef3c7" : "#f1f5f9", color: deadline ? "#b45309" : "#64748b" }}
+                                style={{ background: deadline ? "#fef3c7" : "#F2E9E6", color: deadline ? "#b45309" : "#6B4A57" }}
                                 title="Définir une échéance">
                                 📅
                               </button>
@@ -5630,7 +5630,7 @@ function Dashboard({ project, onUpdate, onBack, user }) {
                                 <button
                                   onClick={() => setProStep(s)}
                                   className="w-5 h-5 rounded-full flex items-center justify-center text-xs transition-all flex-shrink-0"
-                                  style={{ background: "#ede9fe", color: "#6d28d9" }}
+                                  style={{ background: "#F1E4EE", color: "#6d28d9" }}
                                   title="Trouver un professionnel">
                                   🔍
                                 </button>
@@ -5639,7 +5639,7 @@ function Dashboard({ project, onUpdate, onBack, user }) {
                                 <button
                                   onClick={() => setInfoStep(s)}
                                   className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold transition-all flex-shrink-0"
-                                  style={{ background: "#e0f2fe", color: "#0369a1" }}
+                                  style={{ background: "#F0E2DF", color: "#0369a1" }}
                                   title="Plus d'infos">
                                   i
                                 </button>
@@ -6125,7 +6125,7 @@ export default function App() {
     content = <OnboardingScreen onFinish={finishOnboarding} />;
   } else if (screen === "loading") {
     content = (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: "#1a1a2e" }}>
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "#2E1220" }}>
         <div className="text-white text-center">
           <div className="text-4xl mb-3">🏠</div>
           <p className="text-slate-400 text-sm">Chargement…</p>
@@ -6180,8 +6180,9 @@ export default function App() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap');
-        * { font-family: 'Outfit', sans-serif; }
+        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..700&family=Outfit:wght@600&display=swap');
+        * { font-family: 'Fraunces', Georgia, serif; }
+        .cz-logo text { font-family: 'Outfit', sans-serif; }
       `}</style>
       {showAccountBanner && <AccountBanner onOpenAuth={() => openAuthModal("signup")} onDismiss={dismissAccountBanner} />}
       {content}
