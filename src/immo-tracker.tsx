@@ -3152,24 +3152,24 @@ function Stat({ label, value, sub, accent }) {
 // ─── SCREENS ──────────────────────────────────────────────────────────────────
 const ONBOARDING_SLIDES = [
   {
-    icon: "🏠",
-    title: "Bienvenue sur Cozimo !",
-    text: "Votre assistant immobilier de A à Z. Suivez chaque étape de votre projet, gérez votre budget et prenez les bonnes décisions.",
+    icon: null,
+    title: "Bienvenue sur Cozimo",
+    text: "Cozimo range les étapes de votre projet immobilier, du premier devis à la remise des clés.",
   },
   {
     icon: "📋",
-    title: "Des étapes guidées",
-    text: "Chaque type de projet génère automatiquement vos étapes. Cliquez sur ℹ️ pour des conseils détaillés sur chaque action.",
+    title: "Des étapes déjà prêtes",
+    text: "Quand vous choisissez un type de projet, la liste des étapes se crée toute seule. Le bouton ℹ️ explique chaque étape.",
   },
   {
     icon: "💰",
-    title: "Budget & finances",
-    text: "Suivez tous vos coûts en temps réel. Frais de notaire, travaux, mensualités — tout est calculé automatiquement.",
+    title: "Le budget au fil de l'eau",
+    text: "Notez vos dépenses quand elles arrivent. Les frais de notaire et les mensualités sont calculés pour vous.",
   },
   {
     icon: "✨",
-    title: "Votre assistant IA",
-    text: "Posez vos questions immobilières directement dans l'app. Analyse de compromis, conseils personnalisés, réponses expertes.",
+    title: "Un assistant pour vos questions",
+    text: "Une question sur un compromis ou une démarche ? Posez-la dans l'app, l'assistant vous répond.",
   },
 ];
 
@@ -3184,31 +3184,42 @@ function OnboardingScreen({ onFinish }) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col p-6" style={{ background: "#1a1a2e" }}>
-      <div className="flex justify-end">
-        <button onClick={onFinish} className="text-slate-400 hover:text-white text-xs transition-all">
-          Passer
-        </button>
-      </div>
-      <div className="flex-1 flex flex-col items-center justify-center text-center max-w-md mx-auto w-full px-4">
-        <div className="text-7xl mb-6">{slide.icon}</div>
-        <h1 className="text-2xl font-bold text-white mb-3">{slide.title}</h1>
-        <p className="text-slate-300 text-sm leading-relaxed">{slide.text}</p>
-      </div>
-      <div className="flex flex-col items-center gap-6 max-w-md mx-auto w-full">
-        <div className="flex gap-2">
-          {ONBOARDING_SLIDES.map((_, i) => (
-            <div
-              key={i}
-              className="rounded-full transition-all"
-              style={{ width: i === index ? 20 : 8, height: 8, background: i === index ? "#2563eb" : "rgba(255,255,255,0.2)" }}
-            />
-          ))}
+    <div className="min-h-screen relative" style={{ color: HOME_INK, background: "#F8F3F1" }}>
+      <BrickBackground />
+      <div className="relative min-h-screen flex flex-col p-6" style={{ zIndex: 1 }}>
+        <div className="flex justify-end">
+          <button onClick={onFinish} className="text-xs hover:underline" style={{ color: HOME_MUTED }}>
+            Passer
+          </button>
         </div>
-        <button onClick={next}
-          className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold transition-all">
-          {isLast ? "Commencer 🚀" : "Suivant →"}
-        </button>
+        <div className="flex-1 flex flex-col items-center justify-center text-center max-w-md mx-auto w-full px-4">
+          {slide.icon ? (
+            <div className="flex items-center justify-center mb-8"
+              style={{ width: 112, height: 112, borderRadius: 28, fontSize: 56, background: "linear-gradient(160deg, #F0E2DF, #E3C9C6)" }}>
+              {slide.icon}
+            </div>
+          ) : (
+            <div className="mb-8"><CozimoLogo width={200} height={60} color={HOME_INK} /></div>
+          )}
+          <h1 style={{ margin: 0, marginBottom: 12, fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 32, lineHeight: 1.15, letterSpacing: -0.5 }}>{slide.title}</h1>
+          <p className="text-base leading-relaxed" style={{ color: HOME_MUTED }}>{slide.text}</p>
+        </div>
+        <div className="flex flex-col items-center gap-6 max-w-md mx-auto w-full">
+          <div className="flex gap-2">
+            {ONBOARDING_SLIDES.map((_, i) => (
+              <div
+                key={i}
+                className="rounded-full transition-all"
+                style={{ width: i === index ? 20 : 8, height: 8, background: i === index ? HOME_ACCENT : "#D9C3C0" }}
+              />
+            ))}
+          </div>
+          <button onClick={next}
+            className="w-full py-3 rounded-full text-sm font-medium transition-all"
+            style={{ background: HOME_INK, color: "#F8F3F1" }}>
+            {isLast ? "Commencer" : "Suivant →"}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -3257,11 +3268,11 @@ function InstallBanner() {
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-40 px-4 py-3 flex items-center justify-between gap-3"
-      style={{ background: "#1a1a2e", borderTop: "0.5px solid rgba(255,255,255,0.12)" }}>
-      <p className="text-white text-xs flex-1">📲 Installez Cozimo sur votre écran d'accueil !</p>
+      style={{ background: HOME_INK, borderTop: "0.5px solid rgba(255,255,255,0.12)" }}>
+      <p className="text-white text-xs flex-1">📲 Installez Cozimo sur votre écran d'accueil</p>
       <div className="flex items-center gap-2 flex-shrink-0">
         <button onClick={install}
-          className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-all">
+          className="px-3 py-1.5 rounded-full text-white text-xs font-semibold transition-all" style={{ background: HOME_ACCENT }}>
           Installer
         </button>
         <button onClick={dismiss}
@@ -3428,7 +3439,7 @@ function TypeTicker() {
 
 function TypeCarousel({ onSelect }) {
   return (
-    <section className="pt-10">
+    <section id="types-projet" className="pt-10">
       <h2 className="px-5 sm:px-14 mb-4" style={{ margin: 0, fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 28, color: HOME_INK }}>
         Quel est votre projet ?
       </h2>
@@ -3457,7 +3468,7 @@ function TypeCarousel({ onSelect }) {
 function NewProjectTypeScreen({ onSelect, onBack, onLegal }) {
   const isHome = !onBack;
   return (
-    <div className="min-h-screen relative" style={{ color: HOME_INK, fontFamily: "Outfit, system-ui, sans-serif", paddingTop: "3rem" }}>
+    <div className="min-h-screen relative" style={{ background: "#F8F3F1", color: HOME_INK, fontFamily: "Outfit, system-ui, sans-serif", paddingTop: "3rem" }}>
       <BrickBackground />
       <div className="relative" style={{ zIndex: 1 }}>
         <div className="flex flex-col items-center px-5 pb-6">
@@ -3640,11 +3651,11 @@ function ArchivedProjectCard({ project, onUnarchive }) {
 
 function AccountBanner({ onOpenAuth, onDismiss }) {
   return (
-    <div className="px-5 py-3 flex items-center justify-between gap-3" style={{ background: "#1a1a2e" }}>
+    <div className="px-5 py-3 flex items-center justify-between gap-3" style={{ background: HOME_INK }}>
       <p className="text-white text-xs flex-1">💾 Sauvegardez vos projets sur tous vos appareils</p>
       <div className="flex items-center gap-2 flex-shrink-0">
         <button onClick={onOpenAuth}
-          className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-all">
+          className="px-3 py-1.5 rounded-full text-white text-xs font-semibold transition-all" style={{ background: HOME_ACCENT }}>
           Créer un compte
         </button>
         <button onClick={onDismiss}
@@ -3754,6 +3765,10 @@ function ProjectsScreen({
   const activeProjects = projects.filter(p => !p.archived);
   const archivedProjects = projects.filter(p => p.archived);
   const closeMenu = () => setOpenMenuId(null);
+  const scrollToTypes = () => {
+    const el = typeof document !== "undefined" ? document.getElementById("types-projet") : null;
+    if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const scrollToProjects = () => {
     const el = typeof document !== "undefined" ? document.getElementById("mes-projets") : null;
     if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -3767,7 +3782,7 @@ function ProjectsScreen({
   };
 
   return (
-    <div className="min-h-screen relative" style={{ color: HOME_INK, fontFamily: "Outfit, system-ui, sans-serif" }} onClick={closeMenu}>
+    <div className="min-h-screen relative" style={{ background: "#F8F3F1", color: HOME_INK, fontFamily: "Outfit, system-ui, sans-serif" }} onClick={closeMenu}>
       <BrickBackground />
       <div className="relative" style={{ zIndex: 1 }}>
         {accountOpen && user && (
@@ -3781,9 +3796,9 @@ function ProjectsScreen({
           onAccount={() => setAccountOpen(true)}
           onSignIn={() => onOpenAuth("signin")}
           onSignOut={onSignOut}
-          onNew={onCreate}
+          onNew={scrollToTypes}
         />
-        <HomeHero hasProjects={activeProjects.length > 0} onCreate={onCreate} />
+        <HomeHero hasProjects={activeProjects.length > 0} onCreate={scrollToTypes} />
         <TypeTicker />
         <TypeCarousel onSelect={onSelectType} />
         <section id="mes-projets" className="px-5 sm:px-14 pt-10 pb-6 max-w-4xl">
@@ -6119,7 +6134,7 @@ export default function App() {
     );
   } else if (screen === "legal") {
     content = <LegalScreen onBack={closeLegal} />;
-  } else if (screen === "new-type") {
+  } else if (screen === "new-type" && projects.length > 0) {
     content = <NewProjectTypeScreen onSelect={selectType} onBack={projects.length > 0 ? openProjectsList : null} onLegal={openLegal} />;
   } else if (screen === "new-details") {
     content = <NewProjectDetailsScreen type={draftType} onCreate={createProject} onBack={() => setScreen("new-type")} />;
