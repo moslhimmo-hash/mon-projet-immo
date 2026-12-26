@@ -128,6 +128,59 @@ function decodeSupabaseKeyRole(key) {
 
 const supabase = SUPABASE_URL && SUPABASE_ANON_KEY ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
+// ─── DOCUMENTS (Supabase Storage, bucket privé) ───────────────────────────────
+const DOCS_BUCKET = "project-docs";
+const DOCS_MAX_BYTES = 10 * 1024 * 1024;
+const DOCS_ACCEPT = ".pdf,.jpg,.jpeg,.png,.webp,.heic,.docx,.xlsx,.txt";
+const DOCS_ALLOWED_TYPES = [
+  "application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "text/plain",
+];
+
+function formatFileSize(bytes) {
+  if (!bytes && bytes !== 0) return "";
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} Ko`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} Mo`;
+}
+
+async function uploadProjectDoc(cloudId, file) {
+  if (!supabase) throw new Error("Le stockage n'est pas disponible.");
+  const safeName = file.name.replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80) || "document";
+  const id = uid();
+  const path = `${cloudId}/${id}-${safeName}`;
+  const { error } = await supabase.storage.from(DOCS_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+  if (error) throw error;
+  return { id, path };
+}
+
+async function openProjectDoc(path) {
+  if (!supabase) return;
+  const { data, error } = await supabase.storage.from(DOCS_BUCKET).createSignedUrl(path, 60);
+  if (error || !data?.signedUrl) throw error || new Error("Lien indisponible.");
+  window.open(data.signedUrl, "_blank", "noopener");
+}
+
+async function removeProjectDocFile(path) {
+  if (!supabase) return;
+  const { error } = await supabase.storage.from(DOCS_BUCKET).remove([path]);
+  if (error) throw error;
+}
+
+// Supprime tous les fichiers d'un projet (suppression du projet ou du compte).
+async function removeAllProjectDocs(cloudId) {
+  if (!supabase || !cloudId) return;
+  try {
+    const { data } = await supabase.storage.from(DOCS_BUCKET).list(cloudId, { limit: 1000 });
+    const paths = (data || []).map(f => `${cloudId}/${f.name}`);
+    if (paths.length > 0) await supabase.storage.from(DOCS_BUCKET).remove(paths);
+  } catch (e) {
+    console.warn("[Supabase][documents] Nettoyage des fichiers impossible :", e);
+  }
+}
+
+
 // Diagnostic au démarrage — aide à repérer immédiatement une clé mal configurée
 // (service_role au lieu d'anon, clé secret côté client, etc.) plutôt que de
 // découvrir le problème après coup via des échecs de synchronisation silencieux.
@@ -5484,8 +5537,125 @@ const DASHBOARD_TABS_BASE = [
   { id: "accueil", label: "Accueil", icon: "🏠" },
   { id: "budget", label: "Budget", icon: "💶" },
   { id: "contacts", label: "Contacts", icon: "📇" },
+  { id: "documents", label: "Documents", icon: "📎" },
   { id: "journal", label: "Journal", icon: "📓" },
 ];
+function DocumentsTab({ project, onUpdate, user }) {
+  const docs = project.documents || [];
+  const steps = [...(STEPS_BY_TYPE[project.type] || []), ...(project.customSteps || []).map(mapCustomStep)];
+  const [stepId, setStepId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const canUse = !!user && !!project.cloudId;
+  const canWrite = canUse && project.sharedRole !== "viewer";
+
+  const onPick = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (files.length === 0) return;
+    setError("");
+    setBusy(true);
+    try {
+      for (const file of files) {
+        if (file.size > DOCS_MAX_BYTES) throw new Error(`« ${file.name} » dépasse 10 Mo.`);
+        if (file.type && !DOCS_ALLOWED_TYPES.includes(file.type)) throw new Error(`« ${file.name} » n'est pas d'un format accepté (PDF, images, Word, Excel, texte).`);
+        const { id, path } = await uploadProjectDoc(project.cloudId, file);
+        const doc = { id, path, name: file.name, size: file.size, type: file.type, stepId: stepId || null, addedAt: new Date().toISOString() };
+        onUpdate(p => ({ ...p, documents: [...(p.documents || []), doc] }));
+      }
+    } catch (err) {
+      setError(err?.message || "L'envoi a échoué. Réessayez.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const open = async (doc) => {
+    setError("");
+    try { await openProjectDoc(doc.path); } catch { setError("Impossible d'ouvrir ce document pour le moment."); }
+  };
+
+  const remove = async (doc) => {
+    if (!window.confirm(`Supprimer « ${doc.name} » ? Le fichier sera effacé définitivement.`)) return;
+    setError("");
+    try {
+      await removeProjectDocFile(doc.path);
+      onUpdate(p => ({ ...p, documents: (p.documents || []).filter(d => d.id !== doc.id) }));
+    } catch {
+      setError("La suppression a échoué. Réessayez.");
+    }
+  };
+
+  const groups = {};
+  docs.forEach(d => {
+    const label = d.stepId ? (steps.find(st => st.id === d.stepId)?.label || "Étape supprimée") : "Général";
+    if (!groups[label]) groups[label] = [];
+    groups[label].push(d);
+  });
+
+  return (
+    <div className="flex flex-col gap-4">
+      {!canUse ? (
+        <Card>
+          <h3 className="font-bold text-slate-700 mb-2">Vos documents au même endroit</h3>
+          <p className="text-sm text-slate-500 leading-relaxed">
+            Devis, compromis, diagnostics, attestations : rangez-les ici, rattachés à l'étape concernée.
+            Les fichiers sont stockés de façon privée avec votre projet, il faut donc un compte.
+            Connectez-vous (ou créez un compte) pour les déposer.
+          </p>
+        </Card>
+      ) : (
+        <>
+          {canWrite && (
+            <Card>
+              <h3 className="font-bold text-slate-700 mb-3">Ajouter un document</h3>
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Étape concernée</label>
+                  <select value={stepId} onChange={e => setStepId(e.target.value)}
+                    className="px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">Général</option>
+                    {steps.map(st => <option key={st.id} value={st.id}>{st.label}</option>)}
+                  </select>
+                </div>
+                <label className={`w-full text-center py-3 rounded-full text-sm font-semibold text-white transition-all ${busy ? "opacity-60" : "cursor-pointer hover:bg-blue-700"} bg-blue-600`}>
+                  {busy ? "Envoi en cours…" : "Choisir un fichier"}
+                  <input type="file" multiple accept={DOCS_ACCEPT} onChange={onPick} disabled={busy} className="hidden" />
+                </label>
+                <p className="text-xs text-slate-400">PDF, images, Word, Excel ou texte, 10 Mo maximum par fichier.</p>
+              </div>
+            </Card>
+          )}
+          {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+          {docs.length === 0 ? (
+            <p className="text-sm text-slate-400 text-center py-6">Aucun document pour l'instant.</p>
+          ) : (
+            Object.entries(groups).map(([label, list]) => (
+              <Card key={label}>
+                <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">{label}</h3>
+                <div className="flex flex-col">
+                  {list.map(d => (
+                    <div key={d.id} className="flex items-center gap-3 py-2.5 border-b border-slate-100 last:border-b-0">
+                      <button onClick={() => open(d)} className="flex-1 min-w-0 text-left">
+                        <div className="text-sm font-medium text-slate-800 truncate">📎 {d.name}</div>
+                        <div className="text-xs text-slate-400">{formatFileSize(d.size)} · ajouté le {new Date(d.addedAt).toLocaleDateString("fr-FR")}</div>
+                      </button>
+                      {canWrite && (
+                        <button onClick={() => remove(d)} aria-label={`Supprimer ${d.name}`}
+                          className="text-xs text-slate-400 hover:text-red-600 transition-all">Supprimer</button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            ))
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 const BIENS_TAB = { id: "biens", label: "Biens", icon: "🏘️" };
 
 function Dashboard({ project, onUpdate, onBack, user }) {
@@ -5888,6 +6058,7 @@ function Dashboard({ project, onUpdate, onBack, user }) {
 
         {tab === "budget" && <BudgetTab project={project} onUpdate={onUpdate} />}
         {tab === "contacts" && <ContactsTab project={project} onAdd={addContact} onDelete={deleteContact} onUpdate={updateContact} />}
+        {tab === "documents" && <DocumentsTab project={project} onUpdate={onUpdate} user={user} />}
         {tab === "journal" && <JournalTab project={project} onAdd={addJournalEntry} />}
         {tab === "biens" && <BiensTab project={project} onUpdate={onUpdate} />}
       </div>
@@ -6213,7 +6384,7 @@ export default function App() {
     if (user && target?.cloudId) {
       // Projet partagé avec moi : je le quitte, je ne le supprime pas chez son propriétaire.
       if (target.sharedRole) leaveSharedProject(target.cloudId, user.email);
-      else deleteCloudProject(target.cloudId);
+      else removeAllProjectDocs(target.cloudId).finally(() => deleteCloudProject(target.cloudId));
     }
   };
 
@@ -6247,6 +6418,7 @@ export default function App() {
     clearCloudProjectsFromMemory("bouton Se déconnecter");
   };
   const handleDeleteAccount = async () => {
+    await Promise.all(projects.filter(p => p.cloudId && !p.sharedRole).map(p => removeAllProjectDocs(p.cloudId)));
     await deleteMyAccountRemote();
     await signOutUser();
     setUser(null);
