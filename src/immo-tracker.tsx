@@ -2632,7 +2632,7 @@ function ShareModal({ link, onClose, project, user }) {
   };
 
   const inviteMessage = lastInvited
-    ? `Je t'invite sur mon projet « ${project.name} » sur Cozimo. Connecte-toi avec ${lastInvited} sur ${window.location.origin} et il apparaîtra dans tes projets.`
+    ? `Je t'invite sur mon projet « ${project.name} » sur Cozimo. Va sur ${window.location.origin}, choisis « Lien magique » (ou Google) avec ${lastInvited}, et il apparaîtra dans tes projets.`
     : "";
 
   const sendInviteMessage = async () => {
@@ -2666,7 +2666,7 @@ function ShareModal({ link, onClose, project, user }) {
           {isOwner ? (
             <>
               <p className="text-xs text-slate-500 mb-3">
-                La personne se connecte à Cozimo avec cet email et retrouve le projet dans sa liste. Elle peut le modifier comme toi.
+                La personne se connecte à Cozimo avec cet email (lien magique ou Google) et retrouve le projet dans sa liste. Elle peut le modifier comme toi.
               </p>
               <div className="flex gap-2 mb-2">
                 <input
