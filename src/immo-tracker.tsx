@@ -5788,148 +5788,149 @@ function Dashboard({ project, onUpdate, onBack, user }) {
       <ProModal step={proStep} proType={proStep ? detectProType(proStep) : null} onClose={() => setProStep(null)} />
       {promptOpen && <PromptModal project={project} onClose={() => setPromptOpen(false)} />}
       {shareOpen && <ShareModal link={shareLink} onClose={() => setShareOpen(false)} project={project} user={user} />}
-      {/* Header */}
-      <div className="px-5 pt-8 pb-10">
-        <div className="max-w-2xl mx-auto">
-          <div className="mb-4"><CozimoLogo width={110} height={33} color={HOME_INK} /></div>
-          <button onClick={onBack} className="text-xs mb-4 hover:underline" style={{ color: HOME_MUTED }}>
-            ← Mes projets
-          </button>
-          <div className="flex justify-between items-start mb-6 gap-3">
-            <div className="min-w-0">
-              <h1 style={{ margin: 0, fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 34, lineHeight: 1.1, letterSpacing: -0.5 }}>{project.name}</h1>
-              <p className="text-sm mt-1" style={{ color: HOME_MUTED }}>
-                {project.icon || typeInfo?.icon} {typeInfo?.label}
-                {project.launch?.ville ? ` · ${project.launch.ville}` : ""}
-                {project.launch?.dateVisee ? ` · pour ${new Date(`${project.launch.dateVisee}-01T00:00:00`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}` : ""}
-              </p>
-            </div>
-            <button onClick={handleShare}
-              className="flex-shrink-0 px-4 py-2 rounded-full text-xs font-semibold transition-all"
-              style={{ border: `1px solid ${HOME_INK}`, color: HOME_INK }}>
-              🔗 Partager
-            </button>
-          </div>
-          <div className="mb-2 flex justify-between text-sm">
-            <span style={{ color: HOME_MUTED }}>Progression</span>
-            <span className="font-semibold">{done}/{allSteps.length} étapes</span>
-          </div>
-          <ProgressBar value={done} max={allSteps.length} color={HOME_ACCENT} />
-          <div className="mt-2 text-right text-xs font-semibold" style={{ color: HOME_ACCENT }}>{pct}% complété</div>
-        </div>
-      </div>
-
-      <div className="max-w-2xl mx-auto px-5 pb-10 flex flex-col gap-4">
-        {/* Tabs — sticky sous le header */}
-        <div className="sticky top-0 z-10 pt-2 pb-1 -mx-5 px-5" style={{ background: "rgba(248,243,241,0.92)", backdropFilter: "blur(6px)" }}>
-        <div className="bg-white rounded-2xl shadow-lg p-1.5 flex gap-1" style={{ border: "0.5px solid #E6D9D6" }}>
+      {/* Barre latérale (ordinateur) */}
+      <div className="relative lg:flex" style={{ zIndex: 1 }}>
+      <aside className="hidden lg:flex flex-col sticky top-0 self-start flex-shrink-0 px-5 py-8"
+        style={{ width: 240, height: "100vh", borderRight: `1px solid ${HOME_LINE}`, background: "rgba(248,243,241,0.88)", backdropFilter: "blur(6px)" }}>
+        <div className="px-3 mb-9"><CozimoLogo width={120} height={36} color={HOME_INK} /></div>
+        <nav className="flex flex-col gap-0.5">
           {tabs.map(t => (
             <button key={t.id} onClick={() => setTab(t.id)}
-              className={`flex-1 flex items-center justify-center gap-1 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all ${tab === t.id ? "bg-blue-600 text-white shadow" : "text-slate-500 hover:bg-slate-50"}`}>
-              <span>{t.icon}</span> <span>{t.label}</span>
+              className="flex items-center gap-3 text-left px-3 py-2.5 rounded-xl text-[15px] transition-all"
+              style={tab === t.id ? { background: "#F0E2DF", color: HOME_ACCENT, fontWeight: 600 } : { color: HOME_MUTED }}>
+              <span className="w-5 text-center">{t.icon}</span><span>{t.label}</span>
             </button>
           ))}
+        </nav>
+        <div className="mt-auto flex flex-col gap-3 px-3 text-sm" style={{ color: HOME_MUTED }}>
+          <button onClick={onBack} className="text-left hover:underline">← Mes projets</button>
+          <button onClick={handleShare} className="text-left hover:underline">Partager le projet</button>
         </div>
+      </aside>
+
+      <main className="flex-1 min-w-0 px-5 lg:px-16 pt-6 lg:pt-12 pb-28 lg:pb-16">
+        {/* Barre du haut (mobile) */}
+        <div className="lg:hidden flex items-center justify-between gap-3 mb-8">
+          <button onClick={onBack} className="text-sm hover:underline" style={{ color: HOME_MUTED }}>← Mes projets</button>
+          <CozimoLogo width={96} height={29} color={HOME_INK} />
+          <button onClick={handleShare} className="text-sm hover:underline" style={{ color: HOME_MUTED }}>Partager</button>
         </div>
+
+        <div className="max-w-5xl mx-auto flex flex-col gap-10">
+        {/* En-tête du projet */}
+        <section className="flex flex-wrap items-center justify-between gap-6">
+          <div className="min-w-0 flex flex-col gap-2">
+            <span className="text-xs font-medium uppercase" style={{ letterSpacing: 2, color: HOME_ACCENT }}>{typeInfo?.label}</span>
+            <h1 style={{ margin: 0, fontFamily: HOME_SERIF, fontWeight: 300, fontSize: 44, lineHeight: 1.05, letterSpacing: -1.2 }}>{project.name}</h1>
+            <span className="text-base" style={{ color: HOME_MUTED }}>
+              {project.launch?.ville || ""}
+              {project.launch?.ville && project.launch?.dateVisee ? " · " : ""}
+              {project.launch?.dateVisee ? `pour ${new Date(`${project.launch.dateVisee}-01T00:00:00`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}` : ""}
+            </span>
+          </div>
+          <div className="flex items-center gap-5">
+            <svg width="88" height="88" viewBox="0 0 96 96" aria-hidden="true">
+              <circle cx="48" cy="48" r="42" fill="none" stroke={HOME_LINE} strokeWidth="5" />
+              <circle cx="48" cy="48" r="42" fill="none" stroke={HOME_ACCENT} strokeWidth="5" strokeLinecap="round"
+                strokeDasharray="264" strokeDashoffset={264 * (1 - pct / 100)} transform="rotate(-90 48 48)" />
+            </svg>
+            <div className="flex flex-col">
+              <span style={{ fontSize: 30, fontWeight: 300, lineHeight: 1.1 }}>{done} / {allSteps.length}</span>
+              <span className="text-sm" style={{ color: HOME_MUTED }}>étapes terminées</span>
+            </div>
+          </div>
+        </section>
 
         {tab === "accueil" && (
           <>
             {/* Prochaine action */}
-            <Card>
-              <h3 className="font-bold text-slate-700 mb-3 flex items-center gap-2">
-                <span>🎯</span> Prochaine action
-              </h3>
+            <section className="rounded-[28px] px-6 py-8 sm:px-10 sm:py-9 flex flex-wrap items-center justify-between gap-6"
+              style={{ background: "linear-gradient(120deg, #F0E2DF 0%, #E8CFCB 100%)" }}>
               {nextStep ? (
-                <div className="flex items-start gap-3">
-                  <button onClick={() => toggleStep(nextStep.id)}
-                    className="w-6 h-6 rounded-full border-2 border-slate-200 hover:border-blue-400 flex-shrink-0 mt-0.5 transition-all" />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full"
-                        style={{ background: IMPORTANCE[nextStep.importance]?.bg, color: IMPORTANCE[nextStep.importance]?.color }}>
-                        {IMPORTANCE[nextStep.importance]?.label}
-                      </span>
-                      <span className="text-xs text-slate-400">{nextStep.phase}{nextStep.month ? ` · ${nextStep.month}` : ""}</span>
-                    </div>
-                    <div className="text-sm font-semibold text-slate-800">{nextStep.label}</div>
+                <>
+                  <div className="flex-1 min-w-[260px] flex flex-col gap-2.5">
+                    <span className="text-xs font-medium uppercase" style={{ letterSpacing: 2, color: HOME_ACCENT }}>Prochaine action</span>
+                    <h2 style={{ margin: 0, fontFamily: HOME_SERIF, fontWeight: 300, fontSize: 30, lineHeight: 1.15, letterSpacing: -0.5 }}>{nextStep.label}</h2>
+                    <span className="text-sm" style={{ color: HOME_MUTED }}>
+                      {nextStep.phase}
+                      {project.deadlines?.[nextStep.id] ? ` · avant le ${new Date(`${project.deadlines[nextStep.id]}T00:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}` : ""}
+                      {IMPORTANCE[nextStep.importance] ? ` · ${IMPORTANCE[nextStep.importance].label.toLowerCase()}` : ""}
+                    </span>
                   </div>
-                  {nextStep.info && (
-                    <button
-                      onClick={() => setInfoStep(nextStep)}
-                      className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-                      style={{ background: "#F0E2DF", color: "#0369a1" }}
-                      title="Plus d'infos">
-                      i
+                  <div className="flex flex-wrap gap-3">
+                    <button onClick={() => toggleStep(nextStep.id)}
+                      className="px-6 py-3 rounded-full text-sm font-medium" style={{ background: HOME_INK, color: "#F8F3F1" }}>
+                      Marquer comme fait
                     </button>
-                  )}
-                </div>
+                    {nextStep.info && (
+                      <button onClick={() => setInfoStep(nextStep)}
+                        className="px-6 py-3 rounded-full text-sm font-medium" style={{ border: `1px solid ${HOME_INK}`, color: HOME_INK }}>
+                        Conseils
+                      </button>
+                    )}
+                  </div>
+                </>
               ) : (
-                <div className="text-sm text-green-700">🎉 Toutes les étapes sont complétées !</div>
+                <div className="text-lg">Toutes les étapes sont terminées. Bravo.</div>
               )}
-            </Card>
+            </section>
 
-            <button onClick={() => setPromptOpen(true)}
-              className="w-full py-3 rounded-xl text-white text-sm font-bold transition-all hover:opacity-90"
-              style={{ background: "#8B2742" }}>
-              📋 Générer un prompt IA
-            </button>
+            <div className="flex flex-wrap gap-3 -mt-4">
+              <button onClick={() => setPromptOpen(true)}
+                className="px-5 py-2.5 rounded-full text-sm font-medium" style={{ border: `1px solid ${HOME_LINE}`, background: "rgba(255,255,255,0.7)", color: HOME_INK }}>
+                Générer un prompt IA
+              </button>
+              <button onClick={handleExportPDF} disabled={pdfGenerating}
+                className="px-5 py-2.5 rounded-full text-sm font-medium disabled:opacity-50" style={{ border: `1px solid ${HOME_LINE}`, background: "rgba(255,255,255,0.7)", color: HOME_INK }}>
+                {pdfGenerating ? "Génération du PDF…" : "Exporter en PDF"}
+              </button>
+            </div>
+            {pdfError && <p className="text-xs text-red-500 -mt-6">{pdfError}</p>}
 
             {/* Échéances proches */}
             {upcomingDeadlines.length > 0 && (
-              <Card>
-                <h3 className="font-bold text-slate-700 mb-3 flex items-center gap-2">
-                  <span>⏰</span> Échéances proches
-                </h3>
-                <div className="flex flex-col gap-2">
+              <section className="flex flex-col gap-3 max-w-xl">
+                <h3 style={{ margin: 0, fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 22 }}>Échéances proches</h3>
+                <div className="flex flex-col">
                   {upcomingDeadlines.map(({ step: s, info }) => (
-                    <div key={s.id} className="flex items-center justify-between gap-2">
+                    <div key={s.id} className="flex items-center justify-between gap-3 py-3" style={{ borderBottom: `1px solid ${HOME_LINE}` }}>
                       <div className="min-w-0">
-                        <div className="text-sm text-slate-700 truncate">{s.label}</div>
-                        <div className="text-xs text-slate-400">{s.phase}</div>
+                        <div className="text-base truncate">{s.label}</div>
+                        <div className="text-xs" style={{ color: HOME_MUTED }}>{s.phase}</div>
                       </div>
-                      <span className="text-xs font-bold px-2 py-1 rounded-full flex-shrink-0" style={{ background: info.bg, color: info.color }}>
-                        {info.label}
-                      </span>
+                      <span className="text-xs font-bold px-2.5 py-1 rounded-full flex-shrink-0" style={{ background: info.bg, color: info.color }}>{info.label}</span>
                     </div>
                   ))}
                 </div>
-              </Card>
+              </section>
             )}
 
-            {/* Étapes */}
-            <div>
-              <h3 className="font-bold text-slate-700 mb-3 flex items-center gap-2 px-1">
-                <span>📋</span> Étapes
-              </h3>
-              <div className="flex flex-col gap-4">
-                {Object.entries(phases).map(([phase, items]) => {
-                  const phaseDone = items.filter(s => project.checklist[s.id]).length;
-                  const phaseColor = getPhaseColor(phase);
-                  return (
-                    <Card key={phase}>
-                      <div className="flex items-center justify-between mb-3">
-                        <div className="flex items-center gap-2">
-                          <div className="w-3 h-3 rounded-full" style={{ background: phaseColor }} />
-                          <span className="font-bold text-slate-700 text-sm">{phase}</span>
-                        </div>
-                        <span className="text-xs text-slate-400">{phaseDone}/{items.length}</span>
-                      </div>
-                      <ProgressBar value={phaseDone} max={items.length} color={phaseColor} />
-                      <div className="flex flex-col gap-2 mt-3">
+            {/* Étapes par phase */}
+            <section className="grid grid-cols-1 lg:grid-cols-2 gap-x-16 gap-y-12">
+              {Object.entries(phases).map(([phase, items], idx) => {
+                const phaseDone = items.filter(s => project.checklist[s.id]).length;
+                return (
+                  <div key={phase} className="min-w-0 flex flex-col">
+                    <div className="flex items-baseline gap-3.5 pb-3" style={{ borderBottom: `1px solid ${HOME_INK}` }}>
+                      <span className="text-sm" style={{ color: HOME_ACCENT }}>{String(idx + 1).padStart(2, "0")}</span>
+                      <h3 style={{ margin: 0, flex: 1, fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 24 }}>{phase}</h3>
+                      <span className="text-xs" style={{ color: HOME_MUTED }}>{phaseDone} / {items.length}</span>
+                    </div>
+                    <div className="flex flex-col">
                         {items.map(s => {
                           const deadline = project.deadlines?.[s.id];
                           const deadlineInfo = deadline ? getDeadlineInfo(deadline) : null;
                           const proType = detectProType(s);
                           return (
-                          <div key={s.id} className="flex flex-col gap-1.5">
+                          <div key={s.id} className="flex flex-col gap-1.5 py-3" style={{ borderBottom: `1px solid ${HOME_LINE}` }}>
                           <div className="flex items-center gap-3 group">
                             <button onClick={() => toggleStep(s.id)}
                               className="flex items-center gap-3 text-left flex-1 min-w-0">
-                              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all ${project.checklist[s.id] ? "border-green-500 bg-green-500" : "border-slate-200 group-hover:border-blue-400"}`}>
+                              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all ${project.checklist[s.id] ? "border-blue-600 bg-blue-600" : "border-slate-200 group-hover:border-blue-400"}`}>
                                 {project.checklist[s.id] && <span className="text-white text-xs">✓</span>}
                               </div>
                               <div className="flex-1 flex items-center gap-2 min-w-0">
-                                <span className={`text-sm transition-all truncate ${project.checklist[s.id] ? "line-through text-slate-400" : "text-slate-700"}`}>
+                                <span className={`text-base transition-all ${project.checklist[s.id] ? "line-through text-slate-400" : "text-slate-700"}`}>
                                   {s.label}
                                 </span>
                                 {s.tag && <Tag color={s.tag === "Vente" ? "vente" : "achat"}>{s.tag}</Tag>}
@@ -6005,10 +6006,9 @@ function Dashboard({ project, onUpdate, onBack, user }) {
                           </div>
                           );
                         })}
-                      </div>
-
+                    </div>
                       {addingStepPhase === phase ? (
-                        <div className="flex flex-col gap-2 mt-3 pt-3 border-t border-slate-100">
+                        <div className="flex flex-col gap-2 mt-4">
                           <input
                             value={newStepLabel}
                             onChange={e => setNewStepLabel(e.target.value)}
@@ -6037,30 +6037,37 @@ function Dashboard({ project, onUpdate, onBack, user }) {
                         </div>
                       ) : (
                         <button onClick={() => openAddStepForm(phase)}
-                          className="mt-3 pt-3 border-t border-slate-100 w-full text-left text-xs font-semibold text-blue-600 hover:text-blue-700 transition-all">
+                          className="mt-4 w-full text-left text-xs font-semibold text-blue-600 hover:text-blue-700 transition-all">
                           + Ajouter une étape
                         </button>
                       )}
-                    </Card>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Export PDF */}
-            <button onClick={handleExportPDF} disabled={pdfGenerating}
-              className="w-full py-3 rounded-xl border border-slate-200 text-slate-700 text-sm font-bold transition-all hover:bg-slate-50 disabled:opacity-50">
-              {pdfGenerating ? "Génération du PDF…" : "📄 Exporter en PDF"}
-            </button>
-            {pdfError && <p className="text-xs text-red-500 text-center -mt-2">{pdfError}</p>}
+                  </div>
+                );
+              })}
+            </section>
           </>
         )}
 
-        {tab === "budget" && <BudgetTab project={project} onUpdate={onUpdate} />}
-        {tab === "contacts" && <ContactsTab project={project} onAdd={addContact} onDelete={deleteContact} onUpdate={updateContact} />}
-        {tab === "documents" && <DocumentsTab project={project} onUpdate={onUpdate} user={user} />}
-        {tab === "journal" && <JournalTab project={project} onAdd={addJournalEntry} />}
-        {tab === "biens" && <BiensTab project={project} onUpdate={onUpdate} />}
+        {tab === "budget" && <div className="max-w-2xl flex flex-col gap-4"><BudgetTab project={project} onUpdate={onUpdate} /></div>}
+        {tab === "contacts" && <div className="max-w-2xl flex flex-col gap-4"><ContactsTab project={project} onAdd={addContact} onDelete={deleteContact} onUpdate={updateContact} /></div>}
+        {tab === "documents" && <div className="max-w-2xl flex flex-col gap-4"><DocumentsTab project={project} onUpdate={onUpdate} user={user} /></div>}
+        {tab === "journal" && <div className="max-w-2xl flex flex-col gap-4"><JournalTab project={project} onAdd={addJournalEntry} /></div>}
+        {tab === "biens" && <div className="flex flex-col gap-4"><BiensTab project={project} onUpdate={onUpdate} /></div>}
+        </div>
+      </main>
+
+      {/* Onglets en bas d'écran (mobile) */}
+      <nav aria-label="Sections du projet" className="lg:hidden fixed bottom-0 inset-x-0 z-20 flex px-2 pt-2 pb-3"
+        style={{ background: "rgba(248,243,241,0.96)", backdropFilter: "blur(8px)", borderTop: `1px solid ${HOME_LINE}` }}>
+        {tabs.map(t => (
+          <button key={t.id} onClick={() => { setTab(t.id); if (typeof window !== "undefined") window.scrollTo({ top: 0 }); }}
+            className="flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl transition-all"
+            style={tab === t.id ? { color: HOME_ACCENT, fontWeight: 600, background: "#F0E2DF" } : { color: HOME_MUTED }}>
+            <span style={{ fontSize: 19, lineHeight: 1.2 }}>{t.icon}</span>
+            <span style={{ fontSize: 10.5 }}>{t.label}</span>
+          </button>
+        ))}
+      </nav>
       </div>
       </div>
     </div>
