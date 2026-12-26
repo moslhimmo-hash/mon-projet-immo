@@ -1898,6 +1898,14 @@ function effectivePrice(b) {
   return isNaN(n) || !n ? null : n;
 }
 
+// Coût total estimé : prix + frais de notaire (7,5 % dans l'ancien, 2,5 % dans le neuf) + travaux.
+function coutTotalEstime(b) {
+  const prix = effectivePrice(b);
+  if (!prix) return null;
+  const travaux = parseFloat(b.estimationTravaux) || 0;
+  return Math.round(prix + calcNotaire(prix, !!b.neuf) + travaux);
+}
+
 function prixM2(b) {
   const prix = effectivePrice(b);
   const surface = parseFloat(b.surface) || 0;
@@ -1987,6 +1995,7 @@ function residentielRows(biens) {
     { label: "Prix", values: biens.map(effectivePrice), higherIsBetter: false, format: v => v != null ? fmt(v) : "—" },
     { label: "Surface", values: biens.map(b => parseFloat(b.surface) || null), higherIsBetter: true, format: v => v != null ? `${v} m²` : "—" },
     { label: "Prix/m²", values: biens.map(prixM2), higherIsBetter: false, format: v => v != null ? fmt(v) : "—" },
+    { label: "Coût total estimé (notaire à 7,5 % et travaux)", values: biens.map(coutTotalEstime), higherIsBetter: false, format: v => v != null ? fmt(v) : "—" },
     { label: "DPE", values: biens.map(b => dpeRank(b.dpe)), higherIsBetter: true, format: (v, b) => b.dpe || "—" },
     { label: "Charges mensuelles", values: biens.map(b => parseFloat(b.charges) || null), higherIsBetter: false, format: v => v != null ? fmt(v) : "—" },
     { label: "Taxe foncière", values: biens.map(b => parseFloat(b.taxeFonciere) || null), higherIsBetter: false, format: v => v != null ? fmt(v) : "—" },
@@ -2001,6 +2010,7 @@ function investisseurRows(biens) {
     { label: "Prix d'achat", values: biens.map(effectivePrice), higherIsBetter: false, format: v => v != null ? fmt(v) : "—" },
     { label: "Surface", values: biens.map(b => parseFloat(b.surface) || null), higherIsBetter: true, format: v => v != null ? `${v} m²` : "—" },
     { label: "Prix/m²", values: biens.map(prixM2), higherIsBetter: false, format: v => v != null ? fmt(v) : "—" },
+    { label: "Coût total estimé (notaire à 7,5 % et travaux)", values: biens.map(coutTotalEstime), higherIsBetter: false, format: v => v != null ? fmt(v) : "—" },
     { label: "DPE", values: biens.map(b => dpeRank(b.dpe)), higherIsBetter: true, format: (v, b) => b.dpe || "—" },
     { label: "Loyer estimé", values: biens.map(b => parseFloat(b.loyerEstime) || null), higherIsBetter: true, format: v => v != null ? fmt(v) + "/mois" : "—" },
     { label: "Rendement brut", values: biens.map(rendementBrut), higherIsBetter: true, format: v => v != null ? fmtPct(v) : "—" },
@@ -2054,6 +2064,36 @@ function buildGeneratedPrompt(project, include, question) {
   if (include.typeProgress) {
     prompt += `\n- Progression : ${ctx.pct}% (${ctx.done}/${ctx.total} étapes complétées)`;
     prompt += `\n- Prochaine étape : ${ctx.nextStep ? ctx.nextStep.label : "toutes les étapes sont complétées"}`;
+  }
+  if (include.typeProgress) {
+    const l = project.launch || {};
+    if (l.ville) prompt += `\n- Lieu : ${l.ville}`;
+    if (l.budget > 0) prompt += `\n- Budget ou prix visé au départ : ${fmt(l.budget)}`;
+    if (l.dateVisee) prompt += `\n- Échéance visée : ${new Date(`${l.dateVisee}-01T00:00:00`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}`;
+  }
+  if (include.deadlines) {
+    const steps = [...(STEPS_BY_TYPE[project.type] || []), ...(project.customSteps || []).map(mapCustomStep)];
+    const upcoming = steps
+      .filter(st => project.deadlines?.[st.id] && !project.checklist[st.id])
+      .map(st => ({ label: st.label, date: project.deadlines[st.id] }))
+      .sort((a, b) => (a.date < b.date ? -1 : 1))
+      .slice(0, 5);
+    if (upcoming.length > 0) {
+      prompt += `\n- Prochaines échéances : ${upcoming.map(u => `${u.label} (avant le ${new Date(`${u.date}T00:00:00`).toLocaleDateString("fr-FR")})`).join(" ; ")}`;
+    }
+  }
+  if (include.biens && (project.biens || []).length > 0) {
+    const lines = project.biens.slice(0, 6).map(b => {
+      const parts = [b.nom || b.adresse || "Bien"];
+      const prix = effectivePrice(b);
+      if (prix) parts.push(fmt(prix));
+      if (b.surface) parts.push(`${b.surface} m²`);
+      if (b.dpe) parts.push(`DPE ${b.dpe}`);
+      const total = coutTotalEstime(b);
+      if (total) parts.push(`coût total estimé ${fmt(total)}`);
+      return parts.join(", ");
+    });
+    prompt += `\n- Biens comparés : ${lines.join(" | ")}`;
   }
   if (include.budget && ctx.budgetTotal > 0) {
     prompt += `\n- Budget total : ${fmt(ctx.budgetTotal)}`;
@@ -2946,11 +2986,13 @@ const PROMPT_INCLUDE_OPTIONS = [
   { key: "doneSteps", label: "Liste des étapes complétées" },
   { key: "contacts", label: "Contacts du projet" },
   { key: "journal", label: "Dernières entrées du journal" },
+  { key: "deadlines", label: "Échéances des étapes" },
+  { key: "biens", label: "Biens comparés" },
 ];
 
 function PromptModal({ project, onClose }) {
   const ctx = buildPromptContext(project);
-  const [include, setInclude] = useState({ typeProgress: true, budget: false, doneSteps: false, contacts: false, journal: false });
+  const [include, setInclude] = useState({ typeProgress: true, budget: false, doneSteps: false, contacts: false, journal: false, deadlines: false, biens: false });
   const [question, setQuestion] = useState("");
   const [copied, setCopied] = useState(false);
 
@@ -3097,6 +3139,41 @@ function Card({ children, className = "" }) {
   return (
     <div className={`bg-white rounded-2xl shadow-sm p-5 ${className}`} style={{ border: "0.5px solid #E6D9D6" }}>
       {children}
+    </div>
+  );
+}
+
+function MonthYearInput({ label, value, onChange, hint, error, optional = false }) {
+  const [y, m] = (value || "").split("-");
+  const now = new Date();
+  const thisYear = now.getFullYear();
+  const years = Array.from({ length: 12 }, (_, i) => thisYear - 1 + i);
+  const months = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+  const pad = (n) => String(n).padStart(2, "0");
+  const setMonth = (nm) => {
+    if (!nm) { onChange(""); return; }
+    onChange(`${y || thisYear}-${nm}`);
+  };
+  const setYear = (ny) => {
+    if (!ny) { onChange(""); return; }
+    onChange(`${ny}-${m || pad(now.getMonth() + 1)}`);
+  };
+  const selectClass = `flex-1 px-3 py-2.5 text-sm bg-white border rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 ${error ? "border-red-500" : "border-slate-200"}`;
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{label}</span>
+      <div className="flex gap-2">
+        <select aria-label={`${label} : mois`} value={m || ""} onChange={e => setMonth(e.target.value)} className={selectClass}>
+          <option value="">{optional ? "Mois" : "Mois…"}</option>
+          {months.map((name, i) => <option key={name} value={pad(i + 1)}>{name}</option>)}
+        </select>
+        <select aria-label={`${label} : année`} value={y || ""} onChange={e => setYear(e.target.value)} className={selectClass}>
+          <option value="">{optional ? "Année" : "Année…"}</option>
+          {years.map(yr => <option key={yr} value={String(yr)}>{yr}</option>)}
+        </select>
+      </div>
+      {hint && !error && <span className="text-xs text-slate-400">{hint}</span>}
+      {error && <span className="text-xs text-red-500">{error}</span>}
     </div>
   );
 }
@@ -3595,8 +3672,8 @@ function NewProjectDetailsScreen({ type, onCreate, onBack }) {
             )}
             <Input label="Ville ou secteur" value={ville} onChange={setVille} placeholder="Ex : Lyon 6e" />
             <Input label={budgetLabel} value={budget} onChange={setBudget} type="number" suffix="€" />
-            <Input label="Début du projet" value={startDate} onChange={setStartDate} type="month" />
-            <Input label={dateLabel} value={dateVisee} onChange={setDateVisee} type="month"
+            <MonthYearInput label="Début du projet" value={startDate} onChange={v => setStartDate(v || new Date().toISOString().slice(0, 7))} />
+            <MonthYearInput label={dateLabel} value={dateVisee} onChange={setDateVisee} optional
               hint="Facultatif. Les dates des étapes s'ajustent à cette échéance."
               error={targetBeforeStart ? "Cette date est avant le début du projet." : undefined} />
             <IconPicker value={icon} onChange={setIcon} />
