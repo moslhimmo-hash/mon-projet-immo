@@ -3507,15 +3507,16 @@ function NewProjectDetailsScreen({ type, onCreate, onBack }) {
   const [icon, setIcon] = useState(typeInfo?.icon || CUSTOM_PROJECT_ICONS[0]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6"
-      style={{ background: "#2E1220" }}>
-      <div className="max-w-md w-full">
-        <button onClick={onBack} className="text-slate-400 hover:text-white text-xs mb-6 transition-all">
+    <div className="min-h-screen relative flex items-center justify-center p-6"
+      style={{ background: "#F8F3F1", color: HOME_INK }}>
+      <BrickBackground />
+      <div className="max-w-md w-full relative" style={{ zIndex: 1 }}>
+        <button onClick={onBack} className="text-xs mb-6 hover:underline" style={{ color: HOME_MUTED }}>
           ← Changer de type
         </button>
         <div className="mb-6">
-          <p className="text-slate-400 text-xs mb-1">{typeInfo?.icon} {typeInfo?.label}</p>
-          <h2 className="text-xl font-bold text-white">Donnez un nom à votre projet</h2>
+          <p className="text-xs mb-1" style={{ color: HOME_MUTED }}>{typeInfo?.icon} {typeInfo?.label}</p>
+          <h2 style={{ margin: 0, fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 30, lineHeight: 1.15 }}>Donnez un nom à votre projet</h2>
         </div>
         <Card>
           <div className="flex flex-col gap-4">
@@ -3526,9 +3527,9 @@ function NewProjectDetailsScreen({ type, onCreate, onBack }) {
         </Card>
         <button
           onClick={() => onCreate({ name: name.trim() || typeInfo?.label, startDate, icon })}
-          className="w-full mt-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold transition-all"
+          className="w-full mt-4 py-3 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-all"
         >
-          Créer le projet 🚀
+          Créer le projet
         </button>
       </div>
     </div>
@@ -3955,21 +3956,21 @@ function SharedProjectScreen({ data, onCreateOwn }) {
   const journal = [...(data.journal || [])].sort((a, b2) => (a.date < b2.date ? 1 : -1));
 
   return (
-    <div className="min-h-screen" style={{ background: "#F8F3F1" }}>
-      <div className="text-white px-5 pt-8 pb-10" style={{ background: "#2E1220" }}>
+    <div className="min-h-screen" style={{ background: "#F8F3F1", color: HOME_INK }}>
+      <div className="px-5 pt-8 pb-10">
         <div className="max-w-2xl mx-auto">
-          <div className="mb-4"><CozimoLogo width={90} height={27} /></div>
+          <div className="mb-4"><CozimoLogo width={110} height={33} color={HOME_INK} /></div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold mb-4"
-            style={{ background: "rgba(255,255,255,0.12)", color: "#fbbf24" }}>
+            style={{ background: "#F0E2DF", color: HOME_ACCENT }}>
             👁 Mode lecture seule
           </div>
-          <h1 className="text-2xl font-bold truncate">{data.icon || typeInfo?.icon} {data.name}</h1>
-          <p className="text-slate-400 text-sm mt-0.5">{typeInfo?.label}</p>
+          <h1 style={{ margin: 0, fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 34, lineHeight: 1.1, letterSpacing: -0.5 }}>{data.icon || typeInfo?.icon} {data.name}</h1>
+          <p className="text-sm mt-1" style={{ color: HOME_MUTED }}>{typeInfo?.label}</p>
           <div className="mt-4 mb-2 flex justify-between text-sm">
-            <span className="text-slate-300">Progression</span>
-            <span className="text-white font-bold">{done}/{allSteps.length} étapes</span>
+            <span style={{ color: HOME_MUTED }}>Progression</span>
+            <span className="font-semibold">{done}/{allSteps.length} étapes</span>
           </div>
-          <ProgressBar value={done} max={allSteps.length} color="#A3394F" />
+          <ProgressBar value={done} max={allSteps.length} color={HOME_ACCENT} />
         </div>
       </div>
 
@@ -5456,40 +5457,43 @@ function Dashboard({ project, onUpdate, onBack, user }) {
   };
 
   return (
-    <div className="min-h-screen" style={{ background: "#F8F3F1" }}>
+    <div className="min-h-screen relative" style={{ background: "#F8F3F1", color: HOME_INK }}>
+      <BrickBackground />
+      <div className="relative" style={{ zIndex: 1 }}>
       <InfoModal step={infoStep} onClose={() => setInfoStep(null)} />
       <ProModal step={proStep} proType={proStep ? detectProType(proStep) : null} onClose={() => setProStep(null)} />
       {promptOpen && <PromptModal project={project} onClose={() => setPromptOpen(false)} />}
       {shareOpen && <ShareModal link={shareLink} onClose={() => setShareOpen(false)} project={project} user={user} />}
       {/* Header */}
-      <div className="text-white px-5 pt-8 pb-16" style={{ background: "#2E1220" }}>
+      <div className="px-5 pt-8 pb-10">
         <div className="max-w-2xl mx-auto">
-          <div className="mb-4"><CozimoLogo width={90} height={27} /></div>
-          <button onClick={onBack} className="text-slate-400 hover:text-white text-xs mb-4 transition-all">
+          <div className="mb-4"><CozimoLogo width={110} height={33} color={HOME_INK} /></div>
+          <button onClick={onBack} className="text-xs mb-4 hover:underline" style={{ color: HOME_MUTED }}>
             ← Mes projets
           </button>
-          <div className="flex justify-between items-start mb-6">
+          <div className="flex justify-between items-start mb-6 gap-3">
             <div className="min-w-0">
-              <h1 className="text-2xl font-bold truncate">{project.name}</h1>
-              <p className="text-slate-400 text-sm mt-0.5">{project.icon || typeInfo?.icon} {typeInfo?.label}</p>
+              <h1 style={{ margin: 0, fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 34, lineHeight: 1.1, letterSpacing: -0.5 }}>{project.name}</h1>
+              <p className="text-sm mt-1" style={{ color: HOME_MUTED }}>{project.icon || typeInfo?.icon} {typeInfo?.label}</p>
             </div>
             <button onClick={handleShare}
-              className="flex-shrink-0 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-all">
+              className="flex-shrink-0 px-4 py-2 rounded-full text-xs font-semibold transition-all"
+              style={{ border: `1px solid ${HOME_INK}`, color: HOME_INK }}>
               🔗 Partager
             </button>
           </div>
           <div className="mb-2 flex justify-between text-sm">
-            <span className="text-slate-300">Progression</span>
-            <span className="text-white font-bold">{done}/{allSteps.length} étapes</span>
+            <span style={{ color: HOME_MUTED }}>Progression</span>
+            <span className="font-semibold">{done}/{allSteps.length} étapes</span>
           </div>
-          <ProgressBar value={done} max={allSteps.length} color="#A3394F" />
-          <div className="mt-2 text-right text-xs text-blue-300 font-semibold">{pct}% complété</div>
+          <ProgressBar value={done} max={allSteps.length} color={HOME_ACCENT} />
+          <div className="mt-2 text-right text-xs font-semibold" style={{ color: HOME_ACCENT }}>{pct}% complété</div>
         </div>
       </div>
 
-      <div className="max-w-2xl mx-auto px-5 -mt-8 pb-10 flex flex-col gap-4">
+      <div className="max-w-2xl mx-auto px-5 pb-10 flex flex-col gap-4">
         {/* Tabs — sticky sous le header */}
-        <div className="sticky top-0 z-10 bg-[#F8F3F1] pt-2 pb-1 -mx-5 px-5">
+        <div className="sticky top-0 z-10 pt-2 pb-1 -mx-5 px-5" style={{ background: "rgba(248,243,241,0.92)", backdropFilter: "blur(6px)" }}>
         <div className="bg-white rounded-2xl shadow-lg p-1.5 flex gap-1" style={{ border: "0.5px solid #E6D9D6" }}>
           {tabs.map(t => (
             <button key={t.id} onClick={() => setTab(t.id)}
@@ -5728,6 +5732,7 @@ function Dashboard({ project, onUpdate, onBack, user }) {
         {tab === "contacts" && <ContactsTab project={project} onAdd={addContact} onDelete={deleteContact} onUpdate={updateContact} />}
         {tab === "journal" && <JournalTab project={project} onAdd={addJournalEntry} />}
         {tab === "biens" && <BiensTab project={project} onUpdate={onUpdate} />}
+      </div>
       </div>
     </div>
   );
