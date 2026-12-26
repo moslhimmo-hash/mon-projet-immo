@@ -10,7 +10,7 @@
 // v4 : passage du favicon en .ico (plus universellement supporté que le .png par les
 // navigateurs) — bump du nom de cache pour purger toute ancienne réponse mise en cache
 // pour "/favicon.png" chez les visiteurs existants, et précache de "/favicon.ico".
-const CACHE_NAME = "cozimo-v4";
+const CACHE_NAME = "cozimo-v5";
 const PRECACHE_URLS = ["/", "/manifest.json", "/icon-192.png", "/icon-512.png", "/favicon.ico"];
 const STATIC_ASSET_DESTINATIONS = ["script", "style", "image", "font"];
 

@@ -2348,8 +2348,8 @@ async function generateProjectPDF(project) {
 }
 
 // ─── COMPONENTS ───────────────────────────────────────────────────────────────
-function CozimoLogo({ width = 160, height = 48, dark = false }) {
-  const fill = dark ? "#1a1a2e" : "white";
+function CozimoLogo({ width = 160, height = 48, dark = false, color = null }) {
+  const fill = color || (dark ? "#1a1a2e" : "white");
   return (
     <svg width={width} height={height} viewBox="0 0 160 48" xmlns="http://www.w3.org/2000/svg">
       <text x="0" y="38" fontFamily="Outfit, sans-serif" fontSize="40" fontWeight="600" fill={fill}>C</text>
@@ -3273,47 +3273,213 @@ function InstallBanner() {
   );
 }
 
+const BRICK_TILE = [
+  [0, 0, 0.089, "#B94040"],
+  [80, 0, 0.094, "#B94040"],
+  [160, 0, 0.074, "#B94040"],
+  [240, 0, 0.092, "#B94040"],
+  [-40, 40, 0.125, "#B94040"],
+  [40, 40, 0.072, "#C4584A"],
+  [120, 40, 0.095, "#B94040"],
+  [200, 40, 0.075, "#C4584A"],
+  [280, 40, 0.074, "#B94040"],
+  [0, 80, 0.127, "#B94040"],
+  [80, 80, 0.105, "#C4584A"],
+  [160, 80, 0.073, "#B94040"],
+  [240, 80, 0.073, "#B94040"],
+  [-40, 120, 0.087, "#B94040"],
+  [40, 120, 0.102, "#A33A33"],
+  [120, 120, 0.104, "#B94040"],
+  [200, 120, 0.076, "#B94040"],
+  [280, 120, 0.092, "#B94040"],
+];
+
+// ─── ACCUEIL : identité visuelle (ivoire, bordeaux, fond en briques) ─────────
+const HOME_INK = "#2E1220";
+const HOME_MUTED = "#6B4A57";
+const HOME_ACCENT = "#8B2742";
+const HOME_LINE = "#E6D9D6";
+const HOME_TONES = ["#8B2742", "#6E2C5A", "#A3394F"];
+const HOME_SERIF = "Fraunces, Georgia, serif";
+// Photos libres de droit : renseigner ici l'adresse d'une image pour remplacer
+// le dégradé de l'accueil, et par type de projet pour remplacer l'icône.
+const HERO_IMAGE: string | null = null;
+const TYPE_IMAGES: Record<string, string> = {};
+
+// Fond en briques : fixe, très léger, il se décale au scroll, à la souris et au clic.
+function BrickBackground() {
+  const patternRef = useRef(null);
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let scrollY = 0, px = 0, kick = 0, raf = 0;
+    const apply = () => {
+      raf = 0;
+      if (patternRef.current) {
+        patternRef.current.setAttribute("patternTransform", `translate(${px.toFixed(1)} ${(-scrollY * 0.22 + kick).toFixed(1)})`);
+      }
+    };
+    const queue = () => { if (!raf) raf = requestAnimationFrame(apply); };
+    const onScroll = () => { scrollY = window.scrollY || 0; queue(); };
+    const onMove = (e) => { px = (e.clientX / (window.innerWidth || 1) - 0.5) * -36; queue(); };
+    const onClick = () => { kick += 14; queue(); };
+    const attach = () => {
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("pointermove", onMove, { passive: true });
+      window.addEventListener("click", onClick, true);
+    };
+    const detach = () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("click", onClick, true);
+    };
+    const onChange = () => {
+      if (mq.matches) { detach(); scrollY = 0; px = 0; kick = 0; apply(); } else { attach(); }
+    };
+    if (!mq.matches) attach();
+    mq.addEventListener && mq.addEventListener("change", onChange);
+    return () => {
+      detach();
+      if (raf) cancelAnimationFrame(raf);
+      mq.removeEventListener && mq.removeEventListener("change", onChange);
+    };
+  }, []);
+  return (
+    <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg"
+      style={{ position: "fixed", left: 0, top: 0, width: "100vw", height: "100vh", pointerEvents: "none", zIndex: 0 }}>
+      <defs>
+        <pattern ref={patternRef} id="cz-brick" width="320" height="160" patternUnits="userSpaceOnUse">
+          {BRICK_TILE.map(([x, y, o, tone], i) => (
+            <rect key={i} x={x} y={y} width={76} height={36} rx={2} fill={tone} fillOpacity={o} />
+          ))}
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#cz-brick)" />
+    </svg>
+  );
+}
+
+function HomeTopBar({ user, onProjects, onInspirations, onAccount, onSignIn, onSignOut, onNew }) {
+  const link = "text-sm hover:underline underline-offset-4 transition-all";
+  return (
+    <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 sm:px-14 py-5">
+      <div className="order-2 sm:order-1 flex items-center gap-5">
+        <button onClick={onProjects} className={link}>Projets</button>
+        <button onClick={onInspirations} className={link}>Inspirations</button>
+      </div>
+      <div className="order-1 sm:order-2 w-full sm:w-auto flex justify-center">
+        <CozimoLogo width={130} height={39} color={HOME_INK} />
+      </div>
+      <div className="order-3 flex items-center gap-4">
+        {user ? (
+          <>
+            <button onClick={onAccount} title="Mon compte" className={`${link} truncate max-w-[130px]`}>{user.email}</button>
+            <button onClick={onSignOut} className={`${link} whitespace-nowrap hidden sm:inline`} style={{ color: HOME_MUTED }}>Se déconnecter</button>
+          </>
+        ) : (
+          <button onClick={onSignIn} className={link}>Se connecter</button>
+        )}
+        <button onClick={onNew}
+          className="px-5 py-2.5 rounded-full text-sm font-medium whitespace-nowrap"
+          style={{ background: HOME_INK, color: "#F8F3F1" }}>
+          Nouveau projet
+        </button>
+      </div>
+    </header>
+  );
+}
+
+function HomeHero({ hasProjects, onCreate }) {
+  return (
+    <section className="relative mx-5 sm:mx-14 overflow-hidden flex items-end"
+      style={{
+        borderRadius: 28, minHeight: 380,
+        background: HERO_IMAGE ? `center / cover url(${HERO_IMAGE})` : "linear-gradient(135deg, #EAD6D3 0%, #D9B9B6 55%, #C79A9A 100%)",
+      }}>
+      <div className="relative m-4 sm:m-8 flex flex-col gap-3 max-w-[520px]"
+        style={{ background: "#F8F3F1", borderRadius: 20, padding: "28px 32px" }}>
+        <span className="text-xs font-medium uppercase" style={{ letterSpacing: 2, color: HOME_ACCENT }}>Suivi de projet immobilier</span>
+        <h1 style={{ margin: 0, fontFamily: HOME_SERIF, fontWeight: 300, fontSize: 36, lineHeight: 1.12, letterSpacing: -1, color: HOME_INK }}>
+          Les devis, les visites et le rendez-vous chez le notaire au même endroit.
+        </h1>
+        <button onClick={onCreate} className="text-left text-sm font-medium" style={{ color: HOME_ACCENT }}>
+          {hasProjects ? "Nouveau projet →" : "Créer mon premier projet →"}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function TypeTicker() {
+  const items = ["Achat", "Vente", "Locatif", "Construction", "Travaux", "Rénovation", "Location", "SCI", "LMNP"];
+  const row = items.map((t, i) => (
+    <span key={t + i} className="flex items-center">
+      <span style={{ padding: "0 22px" }}>{t}</span>
+      <span style={{ color: HOME_ACCENT }}>•</span>
+    </span>
+  ));
+  return (
+    <div aria-hidden="true" className="mt-10 overflow-hidden whitespace-nowrap"
+      style={{ borderTop: `1px solid ${HOME_LINE}`, borderBottom: `1px solid ${HOME_LINE}`, background: "rgba(242,233,230,0.85)", padding: "13px 0", fontFamily: HOME_SERIF, fontSize: 21 }}>
+      <div className="cz-track flex" style={{ width: "max-content" }}>{row}{row}</div>
+    </div>
+  );
+}
+
+function TypeCarousel({ onSelect }) {
+  return (
+    <section className="pt-10">
+      <h2 className="px-5 sm:px-14 mb-4" style={{ margin: 0, fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 28, color: HOME_INK }}>
+        Quel est votre projet ?
+      </h2>
+      <div className="cz-rail flex gap-4 overflow-x-auto px-5 sm:px-14 pb-2 mt-4" style={{ scrollSnapType: "x mandatory" }}>
+        {PROJECT_TYPES.map(t => (
+          <button key={t.id} onClick={() => onSelect(t.id)} className="text-left flex-shrink-0 flex flex-col gap-2.5"
+            style={{ width: 170, scrollSnapAlign: "start" }}>
+            <div className="flex items-center justify-center overflow-hidden"
+              style={{
+                width: "100%", aspectRatio: "4 / 5", borderRadius: 16, fontSize: 44,
+                background: TYPE_IMAGES[t.id] ? `center / cover url(${TYPE_IMAGES[t.id]})` : "linear-gradient(160deg, #F0E2DF, #E3C9C6)",
+              }}>
+              {!TYPE_IMAGES[t.id] && t.icon}
+            </div>
+            <div>
+              <div className="text-base font-medium leading-snug" style={{ color: HOME_INK }}>{t.label}</div>
+              <div className="text-xs mt-0.5" style={{ color: HOME_MUTED }}>{t.desc}</div>
+            </div>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function NewProjectTypeScreen({ onSelect, onBack, onLegal }) {
   const isHome = !onBack;
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-6"
-      style={{ background: "#1a1a2e", paddingTop: "3.5rem" }}>
-      <div className="max-w-lg w-full">
-        {onBack && (
-          <button onClick={onBack} className="text-slate-400 hover:text-white text-xs mb-6 transition-all">
-            ← Mes projets
-          </button>
-        )}
-        <div className="text-center mb-8">
-          <div className="mx-auto mb-4 flex items-center justify-center" style={{ paddingTop: 4 }}>
-            <CozimoIcon size={64} />
+    <div className="min-h-screen relative" style={{ color: HOME_INK, fontFamily: "Outfit, system-ui, sans-serif", paddingTop: "3rem" }}>
+      <BrickBackground />
+      <div className="relative" style={{ zIndex: 1 }}>
+        <div className="flex flex-col items-center px-5 pb-6">
+          {onBack && (
+            <button onClick={onBack} className="self-start text-xs mb-6 hover:underline" style={{ color: HOME_MUTED }}>
+              ← Mes projets
+            </button>
+          )}
+          <div className="flex justify-center mb-4">
+            <CozimoLogo width={160} height={48} color={HOME_INK} />
           </div>
           {isHome ? (
-            <div className="flex justify-center mb-2">
-              <CozimoLogo width={160} height={48} />
-            </div>
+            <p className="text-center text-sm max-w-md" style={{ color: HOME_MUTED }}>
+              Les devis, les visites et le rendez-vous chez le notaire au même endroit.
+            </p>
           ) : (
-            <h1 className="text-2xl font-bold text-white mb-2">Nouveau projet</h1>
+            <h1 style={{ margin: 0, fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 28 }}>Nouveau projet</h1>
           )}
-          <p className="text-slate-400 text-sm">{isHome ? "Tout votre projet immo dans une seule app" : "Quel type de projet voulez-vous suivre ?"}</p>
-          {isHome && <p className="text-slate-400 text-xs mt-1">La to-do list sous stéroïdes de votre projet immo 🏠</p>}
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          {PROJECT_TYPES.map(t => (
-            <button
-              key={t.id}
-              onClick={() => onSelect(t.id)}
-              className="group bg-white/10 hover:bg-white/20 border border-white/10 hover:border-white/30 p-4 text-left transition-all duration-200 hover:scale-105"
-              style={{ borderRadius: "14px" }}
-            >
-              <div className="text-2xl mb-1.5">{t.icon}</div>
-              <div className="text-white font-semibold text-sm leading-snug">{t.label}</div>
-              <div className="text-slate-400 text-xs mt-0.5">{t.desc}</div>
-            </button>
-          ))}
-        </div>
-        <div className="text-center mt-8">
-          <button onClick={onLegal} className="text-xs text-slate-500 hover:text-slate-300 transition-all">
+        <TypeCarousel onSelect={onSelect} />
+        <div className="text-center mt-10 pb-10">
+          <button onClick={onLegal} className="text-xs hover:underline" style={{ color: HOME_MUTED }}>
             Mentions légales
           </button>
         </div>
@@ -3358,58 +3524,57 @@ function NewProjectDetailsScreen({ type, onCreate, onBack }) {
   );
 }
 
-function ProjectCard({ project, onOpen, menuOpen, onToggleMenu, onRename, onArchive, onDelete, showSyncBadge }) {
+function ProjectCard({ project, onOpen, menuOpen, onToggleMenu, onRename, onArchive, onDelete, showSyncBadge, tone = HOME_TONES[0] }) {
   const { done, total } = getProjectStepCount(project);
   const pct = total ? Math.round((done / total) * 100) : 0;
   const typeInfo = PROJECT_TYPES.find(t => t.id === project.type);
   const icon = project.icon || typeInfo?.icon;
   return (
     <div className="relative">
-      <div onClick={() => onOpen(project.id)} role="button" tabIndex={0} className="cursor-pointer">
-        <Card className="hover:shadow-md transition-all">
-          <div className="flex items-center justify-between gap-3 mb-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex items-center justify-center flex-shrink-0" style={{ width: 40, height: 40, background: "#2563eb", borderRadius: "10px", fontSize: 20 }}>
-                {icon}
-              </div>
-              <div className="min-w-0">
-                <div className="font-bold text-slate-800 text-sm truncate">{project.name}</div>
-                <div className="flex items-center gap-1.5">
-                  <div className="text-xs text-slate-400">{typeInfo?.label}</div>
-                  {showSyncBadge && (
-                    <span
-                      className="text-xs font-semibold px-1.5 rounded-full flex-shrink-0"
-                      style={project.cloudId ? { background: "#dbeafe", color: "#1d4ed8" } : { background: "#f1f5f9", color: "#475569" }}
-                    >
-                      {project.sharedRole ? "👥 Partagé" : project.cloudId ? "☁️ Cloud" : "💾 Local"}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-1 flex-shrink-0">
-              <span className="text-xs font-semibold text-blue-600">{pct}%</span>
-              <button
-                onClick={e => { e.stopPropagation(); onToggleMenu(); }}
-                className="w-7 h-7 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400 text-sm transition-all"
-              >
-                ⋯
-              </button>
-            </div>
+      <div onClick={() => onOpen(project.id)} role="button" tabIndex={0}
+        className="cursor-pointer flex flex-wrap items-center gap-x-4 gap-y-2 py-4"
+        style={{ borderBottom: `1px solid ${HOME_LINE}` }}>
+        <div className="flex items-center justify-center flex-shrink-0"
+          style={{ width: 40, height: 40, background: "#F0E2DF", borderRadius: 12, fontSize: 20 }}>
+          {icon}
+        </div>
+        <div className="min-w-0" style={{ flex: "1 1 180px" }}>
+          <div className="font-medium truncate" style={{ fontSize: 18, color: HOME_INK }}>{project.name}</div>
+          <div className="flex items-center gap-1.5">
+            <div className="text-xs" style={{ color: HOME_MUTED }}>{typeInfo?.label}</div>
+            {showSyncBadge && (
+              <span className="text-xs font-semibold px-1.5 rounded-full flex-shrink-0"
+                style={{ background: "#F0E2DF", color: HOME_ACCENT }}>
+                {project.sharedRole ? "👥 Partagé" : project.cloudId ? "☁️ Cloud" : "💾 Local"}
+              </span>
+            )}
           </div>
-          <ProgressBar value={done} max={total} />
-        </Card>
+        </div>
+        <div className="flex items-center gap-3 flex-shrink-0">
+          <div style={{ width: 120, height: 4, background: HOME_LINE, borderRadius: 4 }}>
+            <div style={{ width: `${pct}%`, height: 4, background: tone, borderRadius: 4 }} />
+          </div>
+          <span className="text-xs font-semibold w-9 text-right" style={{ color: tone }}>{pct}%</span>
+          <button
+            onClick={e => { e.stopPropagation(); onToggleMenu(); }}
+            aria-label="Options du projet"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-sm transition-all"
+            style={{ color: HOME_MUTED }}
+          >
+            ⋯
+          </button>
+        </div>
       </div>
       {menuOpen && (
         <div
           onClick={e => e.stopPropagation()}
           className="absolute right-3 top-14 z-10 bg-white rounded-xl shadow-lg overflow-hidden"
-          style={{ border: "0.5px solid #e5e3df", minWidth: 170 }}
+          style={{ border: `0.5px solid ${HOME_LINE}`, minWidth: 170 }}
         >
-          <button onClick={onRename} className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-all">
+          <button onClick={onRename} className="w-full text-left px-4 py-2.5 text-sm hover:bg-slate-50 transition-all" style={{ color: HOME_INK }}>
             ✏️ Renommer
           </button>
-          <button onClick={onArchive} className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-all">
+          <button onClick={onArchive} className="w-full text-left px-4 py-2.5 text-sm hover:bg-slate-50 transition-all" style={{ color: HOME_INK }}>
             📦 Archiver
           </button>
           <button onClick={onDelete} className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-all">
@@ -3579,7 +3744,7 @@ function AccountModal({ user, projects, inspirations, onClose, onDeleteAccount }
 }
 
 function ProjectsScreen({
-  projects, onOpen, onCreate, onInspirations, onLegal, onRename, onArchive, onDelete,
+  projects, onOpen, onCreate, onSelectType, onInspirations, onLegal, onRename, onArchive, onDelete,
   user, onOpenAuth, onSignOut, inspirations, onDeleteAccount,
 }) {
   const [accountOpen, setAccountOpen] = useState(false);
@@ -3589,6 +3754,10 @@ function ProjectsScreen({
   const activeProjects = projects.filter(p => !p.archived);
   const archivedProjects = projects.filter(p => p.archived);
   const closeMenu = () => setOpenMenuId(null);
+  const scrollToProjects = () => {
+    const el = typeof document !== "undefined" ? document.getElementById("mes-projets") : null;
+    if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const confirmDelete = (project) => {
     if (window.confirm(`Supprimer définitivement "${project.name}" ? Cette action est irréversible.`)) {
@@ -3598,94 +3767,72 @@ function ProjectsScreen({
   };
 
   return (
-    <div className="min-h-screen" style={{ background: "#f8f7f5" }} onClick={closeMenu}>
-      {accountOpen && user && (
-        <AccountModal user={user} projects={projects} inspirations={inspirations || []}
-          onClose={() => setAccountOpen(false)} onDeleteAccount={onDeleteAccount} />
-      )}
-      <div className="text-white px-5 pt-8 pb-12" style={{ background: "#1a1a2e" }}>
-        <div className="max-w-2xl mx-auto">
-          <div className="flex items-start justify-between gap-3 mb-2">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex items-center justify-center flex-shrink-0" style={{ width: 40, height: 40, background: "#2563eb", borderRadius: "10px" }}>
-                <span style={{ fontSize: 20 }}>🏠</span>
-              </div>
-              <h1 className="text-2xl font-bold">Mes projets</h1>
-            </div>
-            {user ? (
-              <div className="flex items-center gap-2 flex-shrink-0 mt-2">
-                <button onClick={() => setAccountOpen(true)} title="Mon compte"
-                  className="text-xs text-slate-400 hover:text-white truncate max-w-[140px] transition-all">{user.email}</button>
-                <button onClick={onSignOut} className="text-xs text-slate-400 hover:text-white transition-all whitespace-nowrap">
-                  Se déconnecter
-                </button>
-              </div>
-            ) : (
-              <button onClick={() => onOpenAuth("signin")} className="text-xs text-slate-400 hover:text-white transition-all flex-shrink-0 mt-2">
-                Se connecter
-              </button>
-            )}
-          </div>
-          <p className="text-slate-400 text-sm">{activeProjects.length} projet{activeProjects.length > 1 ? "s" : ""} en cours</p>
-        </div>
-      </div>
-      <div className="max-w-2xl mx-auto px-5 -mt-6 pb-10">
-        <div className="flex gap-2 mb-4">
-          <button onClick={onCreate}
-            className="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold transition-all shadow-lg">
-            + Nouveau projet
-          </button>
-          <button onClick={onCreate}
-            className="px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-500 text-sm font-semibold hover:bg-slate-50 transition-all"
-            title="Revenir à l'écran d'accueil">
-            🏠 Accueil
-          </button>
-          <button onClick={onInspirations}
-            className="px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-500 text-sm font-semibold hover:bg-slate-50 transition-all"
-            title="Bibliothèque d'inspirations">
-            💡 Inspirations
-          </button>
-        </div>
-        <div className="flex flex-col gap-3">
-          {activeProjects.map(p => (
-            <ProjectCard
-              key={p.id}
-              project={p}
-              onOpen={onOpen}
-              menuOpen={openMenuId === p.id}
-              onToggleMenu={() => setOpenMenuId(openMenuId === p.id ? null : p.id)}
-              onRename={() => { setRenamingProject(p); closeMenu(); }}
-              onArchive={() => { onArchive(p.id); closeMenu(); }}
-              onDelete={() => confirmDelete(p)}
-              showSyncBadge={!!user}
-            />
-          ))}
-        </div>
-        {archivedProjects.length > 0 && (
-          <div className="text-center mt-6" onClick={e => e.stopPropagation()}>
-            <button onClick={() => setShowArchived(s => !s)} className="text-xs text-slate-400 hover:text-slate-600 transition-all">
-              📦 Projets archivés ({archivedProjects.length})
-            </button>
-            {showArchived && (
-              <div className="flex flex-col gap-3 mt-4 text-left">
-                {archivedProjects.map(p => <ArchivedProjectCard key={p.id} project={p} onUnarchive={onArchive} />)}
-              </div>
-            )}
-          </div>
+    <div className="min-h-screen relative" style={{ color: HOME_INK, fontFamily: "Outfit, system-ui, sans-serif" }} onClick={closeMenu}>
+      <BrickBackground />
+      <div className="relative" style={{ zIndex: 1 }}>
+        {accountOpen && user && (
+          <AccountModal user={user} projects={projects} inspirations={inspirations || []}
+            onClose={() => setAccountOpen(false)} onDeleteAccount={onDeleteAccount} />
         )}
-        <div className="text-center mt-8">
-          <button onClick={onLegal} className="text-xs text-slate-400 hover:text-slate-600 transition-all">
+        <HomeTopBar
+          user={user}
+          onProjects={scrollToProjects}
+          onInspirations={onInspirations}
+          onAccount={() => setAccountOpen(true)}
+          onSignIn={() => onOpenAuth("signin")}
+          onSignOut={onSignOut}
+          onNew={onCreate}
+        />
+        <HomeHero hasProjects={activeProjects.length > 0} onCreate={onCreate} />
+        <TypeTicker />
+        <TypeCarousel onSelect={onSelectType} />
+        <section id="mes-projets" className="px-5 sm:px-14 pt-10 pb-6 max-w-4xl">
+          <h2 style={{ margin: 0, fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 28 }}>Mes projets en cours</h2>
+          <p className="text-sm mt-1 mb-2" style={{ color: HOME_MUTED }}>
+            {activeProjects.length === 0 ? "Aucun projet pour l'instant." : `${activeProjects.length} projet${activeProjects.length > 1 ? "s" : ""}`}
+          </p>
+          <div className="flex flex-col" style={{ borderTop: `1px solid ${HOME_LINE}` }}>
+            {activeProjects.map((p, i) => (
+              <ProjectCard
+                key={p.id}
+                project={p}
+                tone={HOME_TONES[i % HOME_TONES.length]}
+                onOpen={onOpen}
+                menuOpen={openMenuId === p.id}
+                onToggleMenu={() => setOpenMenuId(openMenuId === p.id ? null : p.id)}
+                onRename={() => { setRenamingProject(p); closeMenu(); }}
+                onArchive={() => { onArchive(p.id); closeMenu(); }}
+                onDelete={() => confirmDelete(p)}
+                showSyncBadge={!!user}
+              />
+            ))}
+          </div>
+          {archivedProjects.length > 0 && (
+            <div className="mt-6" onClick={e => e.stopPropagation()}>
+              <button onClick={() => setShowArchived(s => !s)} className="text-xs hover:underline" style={{ color: HOME_MUTED }}>
+                📦 Projets archivés ({archivedProjects.length})
+              </button>
+              {showArchived && (
+                <div className="flex flex-col gap-3 mt-4 text-left">
+                  {archivedProjects.map(p => <ArchivedProjectCard key={p.id} project={p} onUnarchive={onArchive} />)}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+        <div className="text-center mt-4 pb-10">
+          <button onClick={onLegal} className="text-xs hover:underline" style={{ color: HOME_MUTED }}>
             Mentions légales
           </button>
         </div>
+        {renamingProject && (
+          <RenameProjectModal
+            project={renamingProject}
+            onClose={() => setRenamingProject(null)}
+            onSave={(patch) => { onRename(renamingProject.id, patch); setRenamingProject(null); }}
+          />
+        )}
       </div>
-      {renamingProject && (
-        <RenameProjectModal
-          project={renamingProject}
-          onClose={() => setRenamingProject(null)}
-          onSave={(patch) => { onRename(renamingProject.id, patch); setRenamingProject(null); }}
-        />
-      )}
     </div>
   );
 }
@@ -5994,6 +6141,7 @@ export default function App() {
         projects={projects}
         onOpen={openProject}
         onCreate={startNewProject}
+        onSelectType={selectType}
         onInspirations={openInspirations}
         onLegal={openLegal}
         onRename={renameProject}

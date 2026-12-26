@@ -32,3 +32,14 @@ body {
   height: auto;
   min-height: 100%;
 }
+
+/* Accueil : bandeau défilant et carrousel */
+@keyframes cz-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.cz-track { animation: cz-scroll 45s linear infinite; }
+.cz-rail::-webkit-scrollbar { height: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .cz-track { animation: none; }
+}
