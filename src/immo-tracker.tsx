@@ -483,18 +483,52 @@ function shareErrorMessage(error) {
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 const PROJECT_TYPES = [
-  { id: "achat-rp", label: "Achat résidence principale", icon: "🏡", desc: "Acheter mon logement" },
+  { id: "achat-rp", label: "Achat", icon: "🏡", desc: "Acheter mon logement" },
   { id: "vente", label: "Vente", icon: "🏷️", desc: "Vendre un bien" },
   { id: "vente-achat", label: "Vente + Achat", icon: "🔄", desc: "Vendre pour acheter" },
   { id: "investissement-locatif", label: "Investissement locatif", icon: "📈", desc: "Acheter pour louer" },
   { id: "construction", label: "Construction", icon: "🏗️", desc: "Faire construire" },
-  { id: "location", label: "Location", icon: "🔑", desc: "Gérer une location" },
+  { id: "location", label: "Location", icon: "🔑", desc: "Mettre un bien en location" },
   { id: "mise-en-location", label: "Mise en location", icon: "📋", desc: "Trouver un locataire" },
   { id: "travaux", label: "Travaux", icon: "🔨", desc: "Rénover ou aménager" },
   { id: "renovation-energetique", label: "Rénovation énergétique", icon: "🌱", desc: "Améliorer le DPE" },
   { id: "sci", label: "SCI", icon: "🏢", desc: "Créer une société civile" },
   { id: "lmnp", label: "LMNP", icon: "🛋️", desc: "Location meublée non pro" },
 ];
+
+// Types proposés à la création. Les autres types restent connus de l'app pour que
+// les projets déjà créés continuent de fonctionner, mais on ne les propose plus.
+const LAUNCH_TYPES = [
+  { id: "achat-rp", label: "Achat", icon: "🏡", desc: "Trouver, financer et acheter un logement" },
+  { id: "vente", label: "Vente", icon: "🏷️", desc: "Estimer, mettre en vente et signer" },
+  { id: "location", label: "Location", icon: "🔑", desc: "Louer un bien, investissement locatif compris" },
+];
+
+// Date de chaque étape à partir de son repère ("M1", "M2-3", "M12+") : le mois est compté
+// depuis le début du projet, et étiré ou resserré si une date visée est donnée.
+function buildLaunchDeadlines(type, startMonth, targetMonth) {
+  const steps = STEPS_BY_TYPE[type] || [];
+  const lastMonth = (tag) => {
+    const nums = String(tag || "").match(/\d+/g);
+    return nums ? parseInt(nums[nums.length - 1], 10) : 1;
+  };
+  const maxN = Math.max(1, ...steps.map(st => lastMonth(st.month)));
+  const [sy, sm] = String(startMonth || "").split("-").map(Number);
+  if (!sy || !sm) return {};
+  let factor = 1;
+  if (targetMonth) {
+    const [ty, tm] = targetMonth.split("-").map(Number);
+    const span = (ty - sy) * 12 + (tm - sm) + 1;
+    if (span >= 1) factor = span / maxN;
+  }
+  const out = {};
+  steps.forEach(st => {
+    const n = Math.max(1, Math.round(lastMonth(st.month) * factor));
+    const d = new Date(Date.UTC(sy, sm - 1 + n, 0)); // dernier jour du mois n
+    out[st.id] = d.toISOString().slice(0, 10);
+  });
+  return out;
+}
 
 // Icônes proposées pour personnaliser un projet — remplace l'emoji par défaut du type.
 const CUSTOM_PROJECT_ICONS = ["🏠", "🏡", "🏢", "🏗️", "🔑", "🏷️", "🔄", "📈", "🌱", "🔨", "🏖️", "🌆", "🏘️", "💼", "🎯", "⭐", "🚀", "💡"];
@@ -3422,7 +3456,7 @@ function HomeHero({ hasProjects, onCreate }) {
 }
 
 function TypeTicker() {
-  const items = ["Achat", "Vente", "Locatif", "Construction", "Travaux", "Rénovation", "Location", "SCI", "LMNP"];
+  const items = ["Achat", "Vente", "Location", "Investissement locatif"];
   const row = items.map((t, i) => (
     <span key={t + i} className="flex items-center">
       <span style={{ padding: "0 22px" }}>{t}</span>
@@ -3444,9 +3478,9 @@ function TypeCarousel({ onSelect }) {
         Quel est votre projet ?
       </h2>
       <div className="cz-rail flex gap-4 overflow-x-auto px-5 sm:px-14 pb-2 mt-4" style={{ scrollSnapType: "x mandatory" }}>
-        {PROJECT_TYPES.map(t => (
+        {LAUNCH_TYPES.map(t => (
           <button key={t.id} onClick={() => onSelect(t.id)} className="text-left flex-shrink-0 flex flex-col gap-2.5"
-            style={{ width: 170, scrollSnapAlign: "start" }}>
+            style={{ width: 230, scrollSnapAlign: "start" }}>
             <div className="flex items-center justify-center overflow-hidden"
               style={{
                 width: "100%", aspectRatio: "4 / 5", borderRadius: 16, fontSize: 44,
@@ -3501,10 +3535,31 @@ function NewProjectTypeScreen({ onSelect, onBack, onLegal }) {
 }
 
 function NewProjectDetailsScreen({ type, onCreate, onBack }) {
-  const typeInfo = PROJECT_TYPES.find(t => t.id === type);
+  const typeInfo = LAUNCH_TYPES.find(t => t.id === type) || PROJECT_TYPES.find(t => t.id === type);
   const [name, setName] = useState("");
   const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 7));
   const [icon, setIcon] = useState(typeInfo?.icon || CUSTOM_PROJECT_ICONS[0]);
+  const [ville, setVille] = useState("");
+  const [budget, setBudget] = useState("");
+  const [dateVisee, setDateVisee] = useState("");
+  const [hasProperty, setHasProperty] = useState(true);
+  const isLocation = type === "location";
+  const dateLabel = type === "vente" ? "Date de vente souhaitée" : isLocation ? "Début de location souhaité" : "Remise des clés souhaitée";
+  const budgetLabel = type === "vente" ? "Prix de vente espéré" : isLocation ? (hasProperty ? "Loyer visé par mois" : "Budget d'achat") : "Budget total";
+  const targetBeforeStart = dateVisee && dateVisee < startDate;
+
+  const submit = () => {
+    onCreate({
+      name: name.trim() || typeInfo?.label,
+      startDate, icon,
+      type: isLocation ? (hasProperty ? "mise-en-location" : "investissement-locatif") : type,
+      launch: {
+        ville: ville.trim(),
+        budget: parseFloat(budget) || 0,
+        dateVisee: targetBeforeStart ? "" : dateVisee,
+      },
+    });
+  };
 
   return (
     <div className="min-h-screen relative flex items-center justify-center p-6"
@@ -3516,17 +3571,39 @@ function NewProjectDetailsScreen({ type, onCreate, onBack }) {
         </button>
         <div className="mb-6">
           <p className="text-xs mb-1" style={{ color: HOME_MUTED }}>{typeInfo?.icon} {typeInfo?.label}</p>
-          <h2 style={{ margin: 0, fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 30, lineHeight: 1.15 }}>Donnez un nom à votre projet</h2>
+          <h2 style={{ margin: 0, fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 30, lineHeight: 1.15 }}>Parlons de votre projet</h2>
+          <p className="text-sm mt-2" style={{ color: HOME_MUTED }}>
+            Ces réponses servent à placer les étapes dans le temps. Tout est modifiable ensuite.
+          </p>
         </div>
         <Card>
           <div className="flex flex-col gap-4">
             <Input label="Nom du projet" value={name} onChange={setName} placeholder={`Ex : ${typeInfo?.label}`} />
-            <Input label="Date de début" value={startDate} onChange={setStartDate} type="month" />
+            {isLocation && (
+              <div className="flex flex-col gap-1">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Où en êtes-vous ?</span>
+                <div className="flex gap-2">
+                  {[[true, "J'ai déjà le bien"], [false, "Je cherche un bien à acheter pour louer"]].map(([v, l]) => (
+                    <button key={String(v)} onClick={() => setHasProperty(v)}
+                      className="flex-1 px-3 py-2.5 rounded-xl text-sm text-left transition-all"
+                      style={{ border: `1px solid ${hasProperty === v ? HOME_ACCENT : HOME_LINE}`, background: hasProperty === v ? "#F0E2DF" : "white", color: HOME_INK }}>
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <Input label="Ville ou secteur" value={ville} onChange={setVille} placeholder="Ex : Lyon 6e" />
+            <Input label={budgetLabel} value={budget} onChange={setBudget} type="number" suffix="€" />
+            <Input label="Début du projet" value={startDate} onChange={setStartDate} type="month" />
+            <Input label={dateLabel} value={dateVisee} onChange={setDateVisee} type="month"
+              hint="Facultatif. Les dates des étapes s'ajustent à cette échéance."
+              error={targetBeforeStart ? "Cette date est avant le début du projet." : undefined} />
             <IconPicker value={icon} onChange={setIcon} />
           </div>
         </Card>
         <button
-          onClick={() => onCreate({ name: name.trim() || typeInfo?.label, startDate, icon })}
+          onClick={submit}
           className="w-full mt-4 py-3 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-all"
         >
           Créer le projet
@@ -5474,7 +5551,11 @@ function Dashboard({ project, onUpdate, onBack, user }) {
           <div className="flex justify-between items-start mb-6 gap-3">
             <div className="min-w-0">
               <h1 style={{ margin: 0, fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 34, lineHeight: 1.1, letterSpacing: -0.5 }}>{project.name}</h1>
-              <p className="text-sm mt-1" style={{ color: HOME_MUTED }}>{project.icon || typeInfo?.icon} {typeInfo?.label}</p>
+              <p className="text-sm mt-1" style={{ color: HOME_MUTED }}>
+                {project.icon || typeInfo?.icon} {typeInfo?.label}
+                {project.launch?.ville ? ` · ${project.launch.ville}` : ""}
+                {project.launch?.dateVisee ? ` · pour ${new Date(`${project.launch.dateVisee}-01T00:00:00`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}` : ""}
+              </p>
             </div>
             <button onClick={handleShare}
               className="flex-shrink-0 px-4 py-2 rounded-full text-xs font-semibold transition-all"
@@ -5981,20 +6062,22 @@ export default function App() {
     setScreen("new-details");
   };
 
-  const createProject = ({ name, startDate, icon }) => {
-    const typeLabel = PROJECT_TYPES.find(t => t.id === draftType)?.label || "Projet";
+  const createProject = ({ name, startDate, icon, type: finalType, launch }) => {
+    const projectType = finalType || draftType;
+    const typeLabel = PROJECT_TYPES.find(t => t.id === projectType)?.label || "Projet";
     const project = {
       id: uid(),
       name: name || typeLabel,
-      type: draftType,
+      type: projectType,
       icon: icon || null,
       createdAt: new Date().toISOString(),
       startDate,
+      launch: launch || {},
       checklist: {},
       budget: {},
       contacts: [],
       journal: [],
-      deadlines: {},
+      deadlines: buildLaunchDeadlines(projectType, startDate, launch?.dateVisee),
       notifiedDeadlines: {},
       biens: [],
       customSteps: [],
