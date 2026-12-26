@@ -2484,14 +2484,14 @@ function AuthModal({ onClose, defaultTab = "signup" }) {
               </button>
               <button onClick={() => switchTab("magic")}
                 className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-all ${tab === "magic" ? "bg-white shadow text-slate-800" : "text-slate-500"}`}>
-                ✉️ Lien magique
+                ✉️ Code par email
               </button>
             </div>
 
             {tab === "magic" ? (
               <div className="flex flex-col gap-3">
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Entrez votre email : vous recevrez un lien de connexion et un code, sans mot de passe.
+                  Entrez votre email : vous recevrez un code à 8 chiffres pour vous connecter, sans mot de passe.
                 </p>
                 <Input label="Email" value={magicEmail} onChange={v => { setMagicEmail(v); setMagicError(""); setMagicInfo(""); }} type="email" placeholder="vous@exemple.fr" />
                 {magicError && <p className="text-xs text-red-500">{magicError}</p>}
@@ -2504,7 +2504,7 @@ function AuthModal({ onClose, defaultTab = "signup" }) {
                     try {
                       await signInWithMagicLink(magicEmail.trim());
                       setMagicSent(true);
-                      setMagicInfo("✅ Email envoyé ! Cliquez sur le lien, ou saisissez ci-dessous le code à 8 chiffres reçu.");
+                      setMagicInfo("✅ Email envoyé ! Saisissez ci-dessous le code à 8 chiffres reçu.");
                     } catch (e) {
                       setMagicError(e.message || "Une erreur est survenue.");
                     } finally {
@@ -2513,7 +2513,7 @@ function AuthModal({ onClose, defaultTab = "signup" }) {
                   }}
                   disabled={magicLoading}
                   className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold transition-all disabled:opacity-50">
-                  {magicLoading ? "Envoi…" : magicSent ? "Renvoyer un email" : "Recevoir mon lien de connexion"}
+                  {magicLoading ? "Envoi…" : magicSent ? "Renvoyer un code" : "Recevoir mon code de connexion"}
                 </button>
                 {magicSent && (
                   <div className="flex flex-col gap-2 bg-slate-50 rounded-xl p-3">
@@ -2670,7 +2670,7 @@ function ShareModal({ link, onClose, project, user }) {
   };
 
   const inviteMessage = lastInvited
-    ? `Je t'invite sur mon projet « ${project.name} » sur Cozimo. Va sur ${window.location.origin}, choisis « Lien magique » (ou Google) avec ${lastInvited}, et il apparaîtra dans tes projets.`
+    ? `Je t'invite sur mon projet « ${project.name} » sur Cozimo. Va sur ${window.location.origin}, choisis « Code par email » (ou Google) avec ${lastInvited}, et il apparaîtra dans tes projets.`
     : "";
 
   const sendInviteMessage = async () => {
@@ -2704,7 +2704,7 @@ function ShareModal({ link, onClose, project, user }) {
           {isOwner ? (
             <>
               <p className="text-xs text-slate-500 mb-3">
-                La personne se connecte à Cozimo avec cet email (lien magique ou Google) et retrouve le projet dans sa liste. Elle peut le modifier comme toi.
+                La personne se connecte à Cozimo avec cet email (code par email ou Google) et retrouve le projet dans sa liste. Elle peut le modifier comme toi.
               </p>
               <div className="flex gap-2 mb-2">
                 <input
