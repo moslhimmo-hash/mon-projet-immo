@@ -2121,6 +2121,10 @@ function buildGeneratedPrompt(project, include, question) {
   if (include.typeProgress) {
     const l = project.launch || {};
     if (l.ville) prompt += `\n- Lieu : ${l.ville}`;
+    if (project.loanSim && num(project.loanSim.revenus) > 0) {
+      const ls = computeLoan(project.loanSim);
+      prompt += `\n- Simulation de prêt (indicative) : environ ${fmt(ls.capital)} empruntables sur ${ls.years} ans, mensualité maximale ${fmt(ls.monthlyMax)}, budget d'achat frais déduits ${fmt(ls.prix)}`;
+    }
     if (l.budget > 0) prompt += `\n- Budget ou prix visé au départ : ${fmt(l.budget)}`;
     if (l.dateVisee) prompt += `\n- Échéance visée : ${new Date(`${l.dateVisee}-01T00:00:00`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}`;
   }
@@ -3042,6 +3046,220 @@ const PROMPT_INCLUDE_OPTIONS = [
   { key: "deadlines", label: "Échéances des étapes" },
   { key: "biens", label: "Biens comparés" },
 ];
+
+// ─── SIMULATEUR DE CAPACITÉ D'EMPRUNT ────────────────────────────────────────
+// Estimation indicative. Règle des 35 % d'endettement (HCSF), assurance incluse.
+const LOAN_DURATIONS = [10, 12, 15, 18, 20, 22, 25];
+const LOAN_INSURANCE_DEFAULT = 0.30; // % du capital emprunté, par an
+const LOAN_GUARANTEE_RATE = 0.012;   // caution ou hypothèque, indicatif
+const LOAN_FURNITURE_SHARE = 0.05;   // part du mobilier estimée si non renseignée
+
+// Taux moyens négociés, décembre 2026 (source : baromètre Meilleurtaux). À revoir chaque trimestre.
+function defaultLoanRate(years) {
+  if (years <= 15) return 3.55;
+  if (years <= 20) return 3.80;
+  return 3.90;
+}
+
+const num = (v) => {
+  const n = parseFloat(String(v ?? "").replace(/\s/g, "").replace(",", "."));
+  return isFinite(n) && n > 0 ? n : 0;
+};
+
+function loanFileFee(capital) {
+  return capital > 0 ? Math.min(1500, Math.max(500, capital * 0.01)) : 0;
+}
+
+function computeLoan(inp) {
+  const years = num(inp.duree) || 20;
+  const rate = (num(inp.taux) || defaultLoanRate(years)) / 100;
+  const ins = (inp.assurance === "" || inp.assurance == null ? LOAN_INSURANCE_DEFAULT : num(inp.assurance)) / 100;
+  const n = years * 12;
+  const r = rate / 12;
+  const factor = (r > 0 ? r / (1 - Math.pow(1 + r, -n)) : 1 / n) + ins / 12;
+  const income = num(inp.revenus) + 0.7 * num(inp.loyers);
+  const charges = num(inp.charges);
+  const apport = num(inp.apport);
+  const k = inp.etat === "neuf" ? 0.025 : 0.075;
+  const furnished = inp.meuble === "meuble";
+  const mobEuros = furnished ? num(inp.mobilier) : 0;
+  const a = furnished && !mobEuros ? LOAN_FURNITURE_SHARE : 0;
+  const notaireOf = (prix) => k * Math.max(0, prix * (1 - a) - mobEuros);
+
+  const monthlyMax = Math.max(0, 0.35 * income - charges);
+  const capital = monthlyMax / factor;
+  const fees = loanFileFee(capital) + capital * LOAN_GUARANTEE_RATE;
+  const total = capital + apport;
+  let prix = (total - fees + k * mobEuros) / (1 + k * (1 - a));
+  if (!(prix > 0)) prix = 0;
+  const notaire = notaireOf(prix);
+  const out = {
+    income, monthlyMax, capital, fees, prix, notaire, apport,
+    dossier: loanFileFee(capital), garantie: capital * LOAN_GUARANTEE_RATE,
+    rate: rate * 100, years, insurance: ins * 100,
+    creditCost: capital * factor * n - capital,
+    apportShare: total > 0 ? apport / total : 0,
+    target: null,
+  };
+
+  const prixVise = num(inp.prixVise);
+  if (prixVise > 0) {
+    const nt = notaireOf(prixVise);
+    let cap = Math.max(0, prixVise + nt - apport);
+    for (let i = 0; i < 30; i++) {
+      cap = Math.max(0, prixVise + nt + loanFileFee(cap) + cap * LOAN_GUARANTEE_RATE - apport);
+    }
+    const monthly = cap * factor;
+    out.target = {
+      prix: prixVise, notaire: nt, capital: cap, monthly,
+      dossier: loanFileFee(cap), garantie: cap * LOAN_GUARANTEE_RATE,
+      ratio: income > 0 ? (monthly + charges) / income : null,
+      creditCost: monthly * n - cap,
+    };
+  }
+  return out;
+}
+
+function LoanModal({ project, onUpdate, onClose }) {
+  const sim = project.loanSim || {};
+  const [v, setV] = useState({ duree: "20", taux: "", assurance: "", etat: "ancien", meuble: "inconnu", ...sim });
+  const set = (k, val) => {
+    setV(prev => {
+      const next = { ...prev, [k]: val };
+      onUpdate(p => ({ ...p, loanSim: next }));
+      return next;
+    });
+  };
+  const res = computeLoan(v);
+  const hasIncome = res.income > 0;
+  const field = (label, key, opts = {}) => (
+    <Input label={label} value={v[key] ?? ""} onChange={val => set(key, val.replace(/[^\d.,\s]/g, ""))}
+      type="text" suffix={opts.suffix ?? "€"} placeholder={opts.placeholder} hint={opts.hint} />
+  );
+  const choice = (label, key, options) => (
+    <div className="flex flex-col gap-1">
+      <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{label}</label>
+      <div className="flex gap-1.5 flex-wrap">
+        {options.map(([val, text]) => (
+          <button key={val} type="button" onClick={() => set(key, val)}
+            className="px-3.5 py-2 rounded-full text-sm transition-all"
+            style={v[key] === val ? { background: HOME_ACCENT, color: "#fff" } : { border: `1px solid ${HOME_LINE}`, color: HOME_MUTED, background: "#fff" }}>
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+  const row = (label, value, strong) => (
+    <div className="flex justify-between items-baseline gap-3 py-2" style={{ borderBottom: `1px solid ${HOME_LINE}` }}>
+      <span className="text-sm" style={{ color: HOME_MUTED }}>{label}</span>
+      <span className={`text-right ${strong ? "text-base font-semibold" : "text-sm"}`}>{value}</span>
+    </div>
+  );
+
+  const t = res.target;
+  const ratioPct = t && t.ratio != null ? t.ratio * 100 : null;
+  const light = ratioPct == null ? null : ratioPct <= 33 ? { c: "#2F7D4F", m: "Dans les clous" } : ratioPct <= 35 ? { c: "#B7791F", m: "Proche de la limite" } : { c: "#B3261E", m: "Au-dessus de 35 %" };
+  const warnings = [];
+  if (hasIncome && res.apportShare < 0.1 && res.capital > 0) warnings.push("Votre apport représente moins de 10 % du budget. Beaucoup de banques demandent au moins de quoi couvrir les frais de notaire.");
+  if (res.rate > 4.5) warnings.push("Ce taux est élevé par rapport aux moyennes actuelles. Vérifiez-le.");
+  if (v.meuble === "inconnu") warnings.push("Meublé ou non, vous ne savez pas encore : les frais de notaire sont calculés sans déduction de mobilier.");
+  if (t && t.capital > res.capital && res.capital > 0) warnings.push("Le bien visé demande plus que votre capacité estimée.");
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4" style={{ background: "rgba(46,18,32,0.5)" }} onClick={onClose}>
+      <div className="w-full max-w-xl shadow-2xl overflow-hidden flex flex-col rounded-3xl" style={{ background: "#F8F3F1", maxHeight: "92vh", color: HOME_INK }} onClick={e => e.stopPropagation()}>
+        <div className="px-6 pt-6 pb-4 flex items-start justify-between gap-3 flex-shrink-0" style={{ borderBottom: `1px solid ${HOME_LINE}` }}>
+          <div>
+            <div className="text-xs font-medium uppercase mb-1" style={{ letterSpacing: 2, color: HOME_ACCENT }}>Simulateur</div>
+            <h3 style={{ margin: 0, fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 26 }}>Capacité d'emprunt</h3>
+          </div>
+          <button onClick={onClose} aria-label="Fermer" className="w-8 h-8 rounded-full flex items-center justify-center text-sm" style={{ border: `1px solid ${HOME_LINE}`, color: HOME_MUTED }}>✕</button>
+        </div>
+
+        <div className="px-6 py-5 overflow-y-auto flex-1 flex flex-col gap-6">
+          <div className="flex flex-col gap-3">
+            <h4 className="text-sm font-semibold">Vos revenus et charges (par mois)</h4>
+            {field("Revenus nets du foyer", "revenus", { placeholder: "3 200" })}
+            {field("Loyers perçus", "loyers", { placeholder: "0", hint: "Les banques en retiennent environ 70 %." })}
+            {field("Crédits et pensions en cours", "charges", { placeholder: "0", hint: "Sans votre loyer actuel, qui disparaît après l'achat." })}
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <h4 className="text-sm font-semibold">Votre apport et le prêt</h4>
+            {field("Apport personnel", "apport", { placeholder: "30 000" })}
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Durée</label>
+              <select value={String(v.duree)} onChange={e => set("duree", e.target.value)}
+                className="px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                {LOAN_DURATIONS.map(d => <option key={d} value={d}>{d} ans</option>)}
+              </select>
+            </div>
+            {field("Taux d'intérêt", "taux", { suffix: "%", placeholder: String(defaultLoanRate(num(v.duree) || 20)).replace(".", ","), hint: "Moyenne négociée de décembre 2026 (Meilleurtaux). Changez-le avec votre offre." })}
+            {field("Assurance emprunteur", "assurance", { suffix: "% / an", placeholder: String(LOAN_INSURANCE_DEFAULT).replace(".", ","), hint: "Pourcentage du capital emprunté, par an." })}
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <h4 className="text-sm font-semibold">Le bien</h4>
+            {choice("État", "etat", [["ancien", "Ancien"], ["neuf", "Neuf"]])}
+            {choice("Meublé ?", "meuble", [["meuble", "Meublé"], ["nonmeuble", "Non meublé"], ["inconnu", "Je ne sais pas encore"]])}
+            {v.meuble === "meuble" && field("Valeur du mobilier", "mobilier", { placeholder: "Estimée à 5 % du prix si vide", hint: "Le mobilier listé à part dans l'acte n'entre pas dans la base des frais de notaire." })}
+            {field("Prix du bien visé (facultatif)", "prixVise", { placeholder: "250 000", hint: "Pour tester un bien précis : mensualité et taux d'endettement." })}
+          </div>
+
+          <div className="rounded-2xl px-5 py-5" style={{ background: "linear-gradient(120deg, #F0E2DF 0%, #E8CFCB 100%)" }}>
+            {!hasIncome ? (
+              <p className="text-sm" style={{ color: HOME_MUTED }}>Renseignez vos revenus pour voir le résultat.</p>
+            ) : (
+              <>
+                <div className="text-xs font-medium uppercase mb-1" style={{ letterSpacing: 2, color: HOME_ACCENT }}>Vous pouvez emprunter environ</div>
+                <div style={{ fontFamily: HOME_SERIF, fontWeight: 300, fontSize: 40, lineHeight: 1.1 }}>{fmt(res.capital)}</div>
+                <div className="text-sm mt-1" style={{ color: HOME_MUTED }}>pour une mensualité de {fmt(res.monthlyMax)} sur {res.years} ans, assurance comprise</div>
+              </>
+            )}
+          </div>
+
+          {hasIncome && (
+            <div className="flex flex-col">
+              <h4 className="text-sm font-semibold mb-1">Détail</h4>
+              {row("Mensualité maximale (35 % des revenus retenus)", fmt(res.monthlyMax))}
+              {row("Montant emprunté", fmt(res.capital))}
+              {row("Apport", fmt(res.apport))}
+              {row("Frais de notaire (indicatif)", `${fmt(res.notaire)} · ${res.prix > 0 ? (res.notaire / res.prix * 100).toFixed(1).replace(".", ",") : "0"} % du prix`)}
+              {row("Frais de dossier bancaires (indicatif)", fmt(res.dossier))}
+              {row("Garantie du prêt (indicatif)", fmt(res.garantie))}
+              {row("Budget d'achat, frais déduits", fmt(res.prix), true)}
+              {row("Coût du crédit (intérêts et assurance)", fmt(res.creditCost))}
+            </div>
+          )}
+
+          {t && hasIncome && (
+            <div className="flex flex-col">
+              <h4 className="text-sm font-semibold mb-1">Pour un bien à {fmt(t.prix)}</h4>
+              {row("Frais de notaire (indicatif)", fmt(t.notaire))}
+              {row("Frais de dossier et garantie (indicatif)", fmt(t.dossier + t.garantie))}
+              {row("Montant à emprunter", fmt(t.capital))}
+              {row("Mensualité, assurance comprise", fmt(t.monthly), true)}
+              {row("Taux d'endettement", ratioPct == null ? "—" : (
+                <span style={{ color: light.c, fontWeight: 600 }}>{ratioPct.toFixed(1).replace(".", ",")} % · {light.m}</span>
+              ))}
+            </div>
+          )}
+
+          {warnings.length > 0 && (
+            <ul className="flex flex-col gap-2 text-sm" style={{ color: HOME_MUTED }}>
+              {warnings.map((w, i) => <li key={i}>{w}</li>)}
+            </ul>
+          )}
+
+          <p className="text-xs leading-relaxed" style={{ color: HOME_MUTED }}>
+            Estimation indicative, sans valeur d'offre. Seules une banque ou un courtier peuvent confirmer ce que vous pouvez emprunter. Les frais de dossier, la garantie et l'assurance varient selon les établissements. Les frais de courtage ne sont pas inclus.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function PromptModal({ project, onClose }) {
   const ctx = buildPromptContext(project);
@@ -5031,7 +5249,7 @@ function BudgetSectionCard({ section, budget, derived, open, onToggle, onSet }) 
   );
 }
 
-function BudgetTab({ project, onUpdate }) {
+function BudgetTab({ project, onUpdate, onOpenLoan }) {
   const family = getBudgetFamily(project.type);
   const [openSections, setOpenSections] = useState({});
   const epargneAjouteeRef = useRef(null);
@@ -5059,6 +5277,16 @@ function BudgetTab({ project, onUpdate }) {
 
   return (
     <div className="flex flex-col gap-4">
+      {onOpenLoan && (
+        <button onClick={onOpenLoan} className="w-full text-left px-5 py-4 rounded-2xl flex items-center justify-between gap-3"
+          style={{ background: "linear-gradient(120deg, #F0E2DF 0%, #E8CFCB 100%)", color: HOME_INK }}>
+          <span>
+            <span className="block text-sm font-semibold">Simuler ma capacité d'emprunt</span>
+            <span className="block text-xs mt-0.5" style={{ color: HOME_MUTED }}>Mensualité, frais de notaire et de dossier, taux d'endettement</span>
+          </span>
+          <span aria-hidden="true" style={{ color: HOME_ACCENT }}>→</span>
+        </button>
+      )}
       {inScope ? (
         <SituationNetteCard
           puissanceAchat={derived.puissanceAchat}
@@ -5842,6 +6070,8 @@ function Dashboard({ project, onUpdate, onBack, user }) {
   const [shareOpen, setShareOpen] = useState(false);
   const [shareLink, setShareLink] = useState("");
   const [openPhases, setOpenPhases] = useState(null);
+  const [loanOpen, setLoanOpen] = useState(false);
+  const canSimulateLoan = project.type !== "vente" && project.type !== "mise-en-location";
 
   const handleExportPDF = async () => {
     setPdfGenerating(true);
@@ -5964,6 +6194,7 @@ function Dashboard({ project, onUpdate, onBack, user }) {
       <InfoModal step={infoStep} onClose={() => setInfoStep(null)} />
       <ProModal step={proStep} proType={proStep ? detectProType(proStep) : null} onClose={() => setProStep(null)} />
       {promptOpen && <PromptModal project={project} onClose={() => setPromptOpen(false)} />}
+      {loanOpen && <LoanModal project={project} onUpdate={onUpdate} onClose={() => setLoanOpen(false)} />}
       {shareOpen && <ShareModal link={shareLink} onClose={() => setShareOpen(false)} project={project} user={user} />}
       {/* Barre latérale (ordinateur) */}
       <div className="relative lg:flex" style={{ zIndex: 1 }}>
@@ -6053,6 +6284,12 @@ function Dashboard({ project, onUpdate, onBack, user }) {
             </section>
 
             <div className="flex flex-wrap gap-3 -mt-4">
+              {canSimulateLoan && (
+                <button onClick={() => setLoanOpen(true)}
+                  className="px-5 py-2.5 rounded-full text-sm font-medium" style={{ border: `1px solid ${HOME_LINE}`, background: "rgba(255,255,255,0.7)", color: HOME_INK }}>
+                  Capacité d'emprunt
+                </button>
+              )}
               <button onClick={() => setPromptOpen(true)}
                 className="px-5 py-2.5 rounded-full text-sm font-medium" style={{ border: `1px solid ${HOME_LINE}`, background: "rgba(255,255,255,0.7)", color: HOME_INK }}>
                 Générer un prompt IA
@@ -6230,7 +6467,7 @@ function Dashboard({ project, onUpdate, onBack, user }) {
           </>
         )}
 
-        {tab === "budget" && <div className="max-w-2xl flex flex-col gap-4"><BudgetTab project={project} onUpdate={onUpdate} /></div>}
+        {tab === "budget" && <div className="max-w-2xl flex flex-col gap-4"><BudgetTab project={project} onUpdate={onUpdate} onOpenLoan={canSimulateLoan ? () => setLoanOpen(true) : null} /></div>}
         {tab === "contacts" && <div className="max-w-2xl flex flex-col gap-4"><ContactsTab project={project} onAdd={addContact} onDelete={deleteContact} onUpdate={updateContact} /></div>}
         {tab === "documents" && <div className="max-w-2xl flex flex-col gap-4"><DocumentsTab project={project} onUpdate={onUpdate} user={user} /></div>}
         {tab === "journal" && <div className="max-w-2xl flex flex-col gap-4"><JournalTab project={project} onAdd={addJournalEntry} /></div>}
