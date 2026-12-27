@@ -3251,6 +3251,74 @@ function Input({ label, value, onChange, type = "text", suffix, prefix, placehol
   );
 }
 
+// Saisie de ville avec suggestions (API publique geo.api.gouv.fr, sans clé).
+// La valeur choisie s'écrit « Ville (code département) ».
+function CityInput({ label, value, onChange, placeholder, hint }) {
+  const [suggestions, setSuggestions] = useState([]);
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState(false);
+  const boxRef = useRef(null);
+
+  useEffect(() => {
+    const q = (value || "").trim();
+    if (picked || q.length < 2 || /\(\w{2,3}\)\s*$/.test(q)) { setSuggestions([]); return; }
+    const ctrl = new AbortController();
+    const t = setTimeout(async () => {
+      try {
+        const url = `https://geo.api.gouv.fr/communes?nom=${encodeURIComponent(q)}&fields=nom,codeDepartement&boost=population&limit=6`;
+        const res = await fetch(url, { signal: ctrl.signal });
+        if (!res.ok) return;
+        const list = await res.json();
+        setSuggestions(Array.isArray(list) ? list : []);
+        setOpen(true);
+      } catch { /* hors ligne ou requête annulée : on laisse la saisie libre */ }
+    }, 250);
+    return () => { clearTimeout(t); ctrl.abort(); };
+  }, [value, picked]);
+
+  useEffect(() => {
+    const close = (e) => { if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+
+  const pick = (c) => {
+    setPicked(true);
+    setOpen(false);
+    setSuggestions([]);
+    onChange(`${c.nom} (${c.codeDepartement})`);
+  };
+
+  return (
+    <div className="flex flex-col gap-1 relative" ref={boxRef}>
+      <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{label}</label>
+      <div className="flex items-center border rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-blue-500 bg-white border-slate-200">
+        <input
+          type="text"
+          value={value}
+          onChange={e => { setPicked(false); onChange(e.target.value); }}
+          onFocus={() => suggestions.length > 0 && setOpen(true)}
+          placeholder={placeholder}
+          autoComplete="off"
+          className="flex-1 px-3 py-2.5 text-sm outline-none bg-transparent"
+        />
+      </div>
+      {open && suggestions.length > 0 && (
+        <ul className="absolute left-0 right-0 top-full mt-1 z-30 bg-white rounded-xl overflow-hidden shadow-lg" style={{ border: "1px solid #E6D9D6" }}>
+          {suggestions.map(c => (
+            <li key={`${c.code || c.nom}-${c.codeDepartement}`}>
+              <button type="button" onClick={() => pick(c)} className="w-full text-left px-3 py-2.5 text-sm hover:bg-slate-50">
+                {c.nom} <span className="text-slate-400">({c.codeDepartement})</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {hint && <span className="text-xs text-slate-400">{hint}</span>}
+    </div>
+  );
+}
+
 function Select({ label, value, onChange, options }) {
   return (
     <div className="flex flex-col gap-1">
@@ -3723,7 +3791,7 @@ function NewProjectDetailsScreen({ type, onCreate, onBack }) {
                 </div>
               </div>
             )}
-            <Input label="Ville ou secteur" value={ville} onChange={setVille} placeholder="Ex : Lyon 6e" />
+            <CityInput label="Ville ou secteur" value={ville} onChange={setVille} placeholder="Ex : Lyon" hint="Choisissez une suggestion pour ajouter le département." />
             <Input label={budgetLabel} value={budget} onChange={setBudget} type="number" suffix="€" />
             <MonthYearInput label="Début du projet" value={startDate} onChange={v => setStartDate(v || new Date().toISOString().slice(0, 7))} />
             <MonthYearInput label={dateLabel} value={dateVisee} onChange={setDateVisee} optional
