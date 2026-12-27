@@ -4079,10 +4079,10 @@ function LegalScreen({ onBack }) {
         <h1 style={{ margin: "0 0 24px", fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 34, color: "#2E1220" }}>Mentions légales</h1>
         <div className="flex flex-col gap-4">
           <LegalSection title="Éditeur du site">
-            <p>Cozimo est édité par [NOM ET PRÉNOM À REMPLIR], micro-entrepreneur.</p>
+            <p>Cozimo est édité par Morad Salehi, micro-entrepreneur.</p>
             <p>SIRET : [NUMÉRO À REMPLIR]</p>
             <p>Contact : contact@cozimo.fr</p>
-            <p>Directeur de la publication : [NOM ET PRÉNOM À REMPLIR]</p>
+            <p>Directeur de la publication : Morad Salehi</p>
           </LegalSection>
           <LegalSection title="Hébergement">
             <p>Application : Vercel Inc., 340 Pine Street, Suite 900, San Francisco, CA 94104, États-Unis.</p>
