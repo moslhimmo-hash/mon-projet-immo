@@ -5962,12 +5962,14 @@ function BiensTab({ project, onUpdate }) {
         ) : (
           <div className="flex flex-col gap-3">
             {biens.map(b => (
-              <BienCard key={b.id} bien={b} group={group}
+              <div key={b.id} id={`bien-${b.id}`} style={{ scrollMarginTop: 24 }}>
+              <BienCard bien={b} group={group}
                 onEdit={(bien) => { setEditingBien(bien); setFormOpen(true); }}
                 onDelete={deleteBien}
                 selectable={compareMode}
                 selected={selectedIds.includes(b.id)}
                 onToggleSelect={() => toggleSelect(b.id)} />
+              </div>
             ))}
           </div>
         )
@@ -6027,6 +6029,14 @@ function DocumentsTab({ project, onUpdate, user }) {
   const [folder, setFolder] = useState("autres");
   const [openFolders, setOpenFolders] = useState(new Set());
   const [loanOpen, setLoanOpen] = useState(false);
+  const [biensMenuOpen, setBiensMenuOpen] = useState(false);
+  const goToBien = (id) => {
+    setTab("biens");
+    setTimeout(() => {
+      const el = typeof document !== "undefined" ? document.getElementById(`bien-${id}`) : null;
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const loanDocs = project.loanDocs || {};
@@ -6342,17 +6352,42 @@ function Dashboard({ project, onUpdate, onBack, onPause, user }) {
       {shareOpen && <ShareModal link={shareLink} onClose={() => setShareOpen(false)} project={project} user={user} />}
       {/* Barre latérale (ordinateur) */}
       <div className="relative lg:flex" style={{ zIndex: 1 }}>
-      <aside className="hidden lg:flex flex-col sticky top-0 self-start flex-shrink-0 px-5 py-8"
+      <aside className="hidden lg:flex flex-col sticky top-0 self-start flex-shrink-0 px-5 py-8 overflow-hidden"
         style={{ width: 240, height: "100vh", borderRight: `1px solid ${HOME_LINE}`, background: "rgba(248,243,241,0.88)", backdropFilter: "blur(6px)" }}>
         <div className="px-3 mb-9"><CozimoLogo width={120} height={36} color={HOME_INK} /></div>
-        <nav className="flex flex-col gap-0.5">
-          {tabs.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)}
-              className="flex items-center gap-3 text-left px-3 py-2.5 rounded-xl text-[15px] transition-all"
-              style={tab === t.id ? { background: "#F0E2DF", color: HOME_ACCENT, fontWeight: 600 } : { color: HOME_MUTED }}>
-              <span className="w-5 text-center">{t.icon}</span><span>{t.label}</span>
-            </button>
-          ))}
+        <nav className="flex flex-col gap-0.5 overflow-y-auto min-h-0">
+          {tabs.map(t => {
+            const isBiens = t.id === "biens";
+            const biensList = isBiens ? (project.biens || []) : [];
+            const expanded = isBiens && biensMenuOpen && biensList.length > 0;
+            return (
+              <div key={t.id} className="flex flex-col">
+                <div className="flex items-stretch rounded-xl transition-all"
+                  style={tab === t.id ? { background: "#F0E2DF", color: HOME_ACCENT, fontWeight: 600 } : { color: HOME_MUTED }}>
+                  <button onClick={() => { setTab(t.id); if (isBiens) setBiensMenuOpen(true); }}
+                    className="flex-1 flex items-center gap-3 text-left px-3 py-2.5 text-[15px]">
+                    <span className="w-5 text-center">{t.icon}</span><span>{t.label}</span>
+                    {isBiens && biensList.length > 0 && <span className="text-xs opacity-70">{biensList.length}</span>}
+                  </button>
+                  {isBiens && biensList.length > 0 && (
+                    <button onClick={() => setBiensMenuOpen(o => !o)} aria-expanded={expanded} aria-label="Afficher la liste des biens" className="px-3 text-xs">
+                      <span style={{ display: "inline-block", transition: "transform .2s", transform: expanded ? "rotate(90deg)" : "none" }}>▶</span>
+                    </button>
+                  )}
+                </div>
+                {expanded && (
+                  <div className="flex flex-col ml-8 mt-0.5 mb-1.5" style={{ borderLeft: `1px solid ${HOME_LINE}` }}>
+                    {biensList.map(b => (
+                      <button key={b.id} onClick={() => goToBien(b.id)}
+                        className="text-left pl-3 pr-2 py-1.5 text-sm truncate hover:underline" style={{ color: HOME_MUTED }}>
+                        {b.adresse || b.nom || "Bien sans adresse"}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </nav>
         <div className="mt-auto flex flex-col gap-3 px-3 text-sm" style={{ color: HOME_MUTED }}>
           <button onClick={() => onPause(tab)} className="text-left px-4 py-2.5 rounded-full text-sm font-medium" style={{ border: `1px solid ${HOME_INK}`, color: HOME_INK }}>Continuer plus tard</button>
@@ -6452,7 +6487,7 @@ function Dashboard({ project, onUpdate, onBack, onPause, user }) {
 
             {/* Échéances proches */}
             {upcomingDeadlines.length > 0 && (
-              <section className="flex flex-col gap-3 max-w-xl">
+              <section className="flex flex-col gap-3 max-w-xl rounded-[28px] px-5 py-6 sm:px-7" style={{ background: "#FBF8F6", border: `1px solid ${HOME_LINE}` }}>
                 <h3 style={{ margin: 0, fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 22 }}>Échéances proches</h3>
                 <div className="flex flex-col">
                   {upcomingDeadlines.map(({ step: s, info }) => (
@@ -6469,12 +6504,12 @@ function Dashboard({ project, onUpdate, onBack, onPause, user }) {
             )}
 
             {/* Étapes par phase */}
-            <section className="grid grid-cols-1 lg:grid-cols-2 gap-x-16 gap-y-12">
+            <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
               {Object.entries(phases).map(([phase, items], idx) => {
                 const phaseDone = items.filter(s => project.checklist[s.id]).length;
                 const isOpen = openSet.has(phase);
                 return (
-                  <div key={phase} className="min-w-0 flex flex-col">
+                  <div key={phase} className="min-w-0 flex flex-col rounded-[28px] px-5 py-6 sm:px-7" style={{ background: "#FBF8F6", border: `1px solid ${HOME_LINE}` }}>
                     <button type="button" onClick={() => togglePhase(phase)} aria-expanded={isOpen}
                       className="w-full flex items-baseline gap-3.5 pb-3 text-left" style={{ borderBottom: `1px solid ${HOME_INK}` }}>
                       <span className="text-sm" style={{ color: HOME_ACCENT }}>{String(idx + 1).padStart(2, "0")}</span>
