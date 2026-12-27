@@ -6520,7 +6520,7 @@ function Dashboard({ project, onUpdate, onBack, onPause, user }) {
             )}
 
             {/* Étapes par phase */}
-            <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            <section className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
               {Object.entries(phases).map(([phase, items], idx) => {
                 const phaseDone = items.filter(s => project.checklist[s.id]).length;
                 const isOpen = openSet.has(phase);
@@ -6541,9 +6541,9 @@ function Dashboard({ project, onUpdate, onBack, onPause, user }) {
                           const proType = detectProType(s);
                           return (
                           <div key={s.id} className="flex flex-col gap-1.5 py-3" style={{ borderBottom: `1px solid ${HOME_LINE}` }}>
-                          <div className="flex items-center gap-3 group">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 group">
                             <button onClick={() => toggleStep(s.id)}
-                              className="flex items-center gap-3 text-left flex-1 min-w-0">
+                              className="flex items-center gap-3 text-left flex-1 min-w-[220px]">
                               <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all ${project.checklist[s.id] ? "border-blue-600 bg-blue-600" : "border-slate-200 group-hover:border-blue-400"}`}>
                                 {project.checklist[s.id] && <span className="text-white text-xs">✓</span>}
                               </div>
@@ -6555,7 +6555,7 @@ function Dashboard({ project, onUpdate, onBack, onPause, user }) {
                                 {s.custom && <Tag color="default">Personnalisée</Tag>}
                               </div>
                             </button>
-                            <div className="flex items-center gap-1.5 flex-shrink-0">
+                            <div className="flex items-center gap-1.5 flex-shrink-0 pl-8">
                               <span className="text-xs text-slate-300">{s.month}</span>
                               {s.custom && (
                                 <button
@@ -7050,6 +7050,7 @@ export default function App() {
   };
 
   const openProject = (id) => {
+    if (typeof window !== "undefined") window.scrollTo({ top: 0 });
     setActiveId(id);
     setToast("");
     const next = projects.map(p => (p.id === id && p.pausedAt ? { ...p, pausedAt: null } : p));
