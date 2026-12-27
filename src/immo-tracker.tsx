@@ -4308,7 +4308,7 @@ function AccountModal({ user, projects, inspirations, onClose, onDeleteAccount }
 
 function ProjectsScreen({
   projects, onOpen, onCreate, onSelectType, onInspirations, onLegal, onRename, onArchive, onDelete,
-  user, onOpenAuth, onSignOut, inspirations, onDeleteAccount,
+  user, onOpenAuth, onSignOut, inspirations, onDeleteAccount, onResume, toast, onDismissToast,
 }) {
   const [accountOpen, setAccountOpen] = useState(false);
   const [openMenuId, setOpenMenuId] = useState(null);
@@ -4350,6 +4350,34 @@ function ProjectsScreen({
           onSignOut={onSignOut}
           onNew={scrollToTypes}
         />
+        {toast && (
+          <div className="px-5 sm:px-14 pt-4 max-w-4xl" role="status">
+            <div className="rounded-2xl px-5 py-4 flex items-start justify-between gap-3 text-sm" style={{ background: "#2E1220", color: "#F8F3F1" }}>
+              <span className="leading-relaxed">{toast}</span>
+              <button onClick={onDismissToast} aria-label="Fermer" className="flex-shrink-0 opacity-70 hover:opacity-100">✕</button>
+            </div>
+          </div>
+        )}
+        {(() => {
+          const paused = activeProjects.filter(p => p.pausedAt).sort((a, b) => String(b.pausedAt).localeCompare(String(a.pausedAt)))[0];
+          if (!paused) return null;
+          const all = [...(STEPS_BY_TYPE[paused.type] || []), ...(paused.customSteps || []).map(mapCustomStep)];
+          const next = all.find(st => !(paused.checklist || {})[st.id]);
+          return (
+            <div className="px-5 sm:px-14 pt-4 max-w-4xl">
+              <div className="rounded-3xl px-6 py-5 flex flex-wrap items-center justify-between gap-4" style={{ background: "linear-gradient(120deg, #F0E2DF 0%, #E8CFCB 100%)" }}>
+                <div className="min-w-0 flex flex-col gap-1">
+                  <span className="text-xs font-medium uppercase" style={{ letterSpacing: 2, color: HOME_ACCENT }}>Reprendre où vous en étiez</span>
+                  <span style={{ fontFamily: HOME_SERIF, fontSize: 22, fontWeight: 400 }}>{paused.name}</span>
+                  {next && <span className="text-sm" style={{ color: HOME_MUTED }}>Prochaine étape : {next.label}</span>}
+                </div>
+                <button onClick={() => onResume(paused)} className="px-6 py-3 rounded-full text-sm font-medium" style={{ background: HOME_INK, color: "#F8F3F1" }}>
+                  Reprendre
+                </button>
+              </div>
+            </div>
+          );
+        })()}
         <HomeHero hasProjects={activeProjects.length > 0} onCreate={scrollToTypes} />
         <TypeTicker />
         <TypeCarousel onSelect={onSelectType} />
@@ -6147,7 +6175,7 @@ function DocumentsTab({ project, onUpdate, user }) {
 
 const BIENS_TAB = { id: "biens", label: "Biens", icon: "🏘️" };
 
-function Dashboard({ project, onUpdate, onBack, user }) {
+function Dashboard({ project, onUpdate, onBack, onPause, user }) {
   const [tab, setTabState] = useState(() => {
     if (typeof window === "undefined") return "accueil";
     const nav = parseNavHash(window.location.hash);
@@ -6314,6 +6342,7 @@ function Dashboard({ project, onUpdate, onBack, user }) {
           ))}
         </nav>
         <div className="mt-auto flex flex-col gap-3 px-3 text-sm" style={{ color: HOME_MUTED }}>
+          <button onClick={() => onPause(tab)} className="text-left px-4 py-2.5 rounded-full text-sm font-medium" style={{ border: `1px solid ${HOME_INK}`, color: HOME_INK }}>Continuer plus tard</button>
           <button onClick={onBack} className="text-left hover:underline">← Mes projets</button>
           <button onClick={handleShare} className="text-left hover:underline">Partager le projet</button>
         </div>
@@ -6324,7 +6353,7 @@ function Dashboard({ project, onUpdate, onBack, user }) {
         <div className="lg:hidden flex items-center justify-between gap-3 mb-8">
           <button onClick={onBack} className="text-sm hover:underline" style={{ color: HOME_MUTED }}>← Mes projets</button>
           <CozimoLogo width={96} height={29} color={HOME_INK} />
-          <button onClick={handleShare} className="text-sm hover:underline" style={{ color: HOME_MUTED }}>Partager</button>
+          <button onClick={() => onPause(tab)} className="text-sm font-medium hover:underline" style={{ color: HOME_ACCENT }}>Plus tard</button>
         </div>
 
         <div className="max-w-5xl mx-auto flex flex-col gap-10">
@@ -6387,6 +6416,10 @@ function Dashboard({ project, onUpdate, onBack, user }) {
             </section>
 
             <div className="flex flex-wrap gap-3 -mt-4">
+              <button onClick={handleShare}
+                className="lg:hidden px-5 py-2.5 rounded-full text-sm font-medium" style={{ border: `1px solid ${HOME_LINE}`, background: "rgba(255,255,255,0.7)", color: HOME_INK }}>
+                Partager
+              </button>
               {canSimulateLoan && (
                 <button onClick={() => setLoanOpen(true)}
                   className="px-5 py-2.5 rounded-full text-sm font-medium" style={{ border: `1px solid ${HOME_LINE}`, background: "rgba(255,255,255,0.7)", color: HOME_INK }}>
@@ -6626,6 +6659,7 @@ export default function App() {
   const [projects, setProjects] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [navReady, setNavReady] = useState(false);
+  const [toast, setToast] = useState("");
   const [draftType, setDraftType] = useState(null);
   const [inspirations, setInspirations] = useState([]);
   const [previousScreen, setPreviousScreen] = useState("new-type");
@@ -6951,7 +6985,10 @@ export default function App() {
 
   const openProject = (id) => {
     setActiveId(id);
-    persist(projects, id);
+    setToast("");
+    const next = projects.map(p => (p.id === id && p.pausedAt ? { ...p, pausedAt: null } : p));
+    setProjects(next);
+    persist(next, id);
     setScreen("dashboard");
   };
 
@@ -6995,6 +7032,33 @@ export default function App() {
       return next;
     });
   }, [activeId, persist, user]);
+
+  const pauseProject = (tab) => {
+    updateActiveProject(p => ({ ...p, pausedAt: new Date().toISOString(), pausedTab: tab || "accueil" }));
+    const synced = user && projects.find(p => p.id === activeId)?.cloudId;
+    setToast(synced
+      ? "Tout est enregistré. Vous retrouverez ce projet sur n'importe quel appareil où vous êtes connecté."
+      : "Tout est enregistré sur cet appareil. Pour reprendre sur un autre appareil, créez un compte gratuit.");
+    setScreen("projects");
+    if (typeof window !== "undefined") window.scrollTo({ top: 0 });
+  };
+
+  const resumeProject = (project) => {
+    const tab = DASH_TAB_IDS.includes(project.pausedTab) ? project.pausedTab : "accueil";
+    if (typeof window !== "undefined") {
+      window.history.pushState(null, "", `${window.location.pathname}${window.location.search}#/projet/${encodeURIComponent(project.id)}${tab === "accueil" ? "" : `/${tab}`}`);
+    }
+    setToast("");
+    setActiveId(project.id);
+    persist(projects.map(p => (p.id === project.id ? { ...p, pausedAt: null } : p)), project.id);
+    setProjects(prev => prev.map(p => {
+      if (p.id !== project.id) return p;
+      const updated = { ...p, pausedAt: null };
+      if (user && updated.cloudId) updateCloudProject(updated);
+      return updated;
+    }));
+    setScreen("dashboard");
+  };
 
   const activeProject = projects.find(p => p.id === activeId);
 
@@ -7071,7 +7135,7 @@ export default function App() {
   } else if (screen === "new-details") {
     content = <NewProjectDetailsScreen type={draftType} onCreate={createProject} onBack={() => setScreen("new-type")} />;
   } else if (screen === "dashboard" && activeProject) {
-    content = <Dashboard key={activeProject.id} project={activeProject} onUpdate={updateActiveProject} onBack={openProjectsList} user={user} />;
+    content = <Dashboard key={activeProject.id} project={activeProject} onUpdate={updateActiveProject} onBack={openProjectsList} onPause={pauseProject} user={user} />;
   } else if (screen === "inspirations") {
     content = (
       <InspirationsScreen
@@ -7099,6 +7163,9 @@ export default function App() {
         onSignOut={handleSignOut}
         inspirations={inspirations}
         onDeleteAccount={handleDeleteAccount}
+        onResume={resumeProject}
+        toast={toast}
+        onDismissToast={() => setToast("")}
       />
     );
   }
