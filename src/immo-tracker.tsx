@@ -6148,7 +6148,17 @@ function DocumentsTab({ project, onUpdate, user }) {
 const BIENS_TAB = { id: "biens", label: "Biens", icon: "🏘️" };
 
 function Dashboard({ project, onUpdate, onBack, user }) {
-  const [tab, setTab] = useState("accueil");
+  const [tab, setTabState] = useState(() => {
+    if (typeof window === "undefined") return "accueil";
+    const nav = parseNavHash(window.location.hash);
+    return nav && nav.screen === "dashboard" && nav.id === project.id ? nav.tab : "accueil";
+  });
+  const setTab = (t) => {
+    setTabState(t);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#/projet/${encodeURIComponent(project.id)}${t === "accueil" ? "" : `/${t}`}`);
+    }
+  };
   const [infoStep, setInfoStep] = useState(null);
   const [proStep, setProStep] = useState(null);
   const [editingDeadline, setEditingDeadline] = useState(null);
@@ -6188,6 +6198,7 @@ function Dashboard({ project, onUpdate, onBack, user }) {
   const tabs = BIENS_ENABLED_TYPES.includes(project.type)
     ? [DASHBOARD_TABS_BASE[0], BIENS_TAB, ...DASHBOARD_TABS_BASE.slice(1)]
     : DASHBOARD_TABS_BASE;
+  useEffect(() => { if (!tabs.some(t => t.id === tab)) setTabState("accueil"); }, [tab, tabs.length]);
 
   // Phases affichées dans l'onglet Accueil, étapes personnalisées incluses dans leur phase.
   const phases = {};
@@ -6586,10 +6597,35 @@ function Dashboard({ project, onUpdate, onBack, user }) {
 }
 
 // ─── APP ──────────────────────────────────────────────────────────────────────
+// ─── NAVIGATION PAR URL (#/projet/<id>/<onglet>) ───────────────────────────
+// Le hash garde l'écran ouvert au rafraîchissement et fait marcher le bouton Retour.
+const DASH_TAB_IDS = ["accueil", "biens", "budget", "contacts", "documents", "journal"];
+
+function parseNavHash(hash) {
+  const parts = String(hash || "").replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  if (parts[0] === "projet" && parts[1]) return { screen: "dashboard", id: parts[1], tab: DASH_TAB_IDS.includes(parts[2]) ? parts[2] : "accueil" };
+  if (parts[0] === "projets") return { screen: "projects" };
+  if (parts[0] === "nouveau") return { screen: parts[1] === "infos" ? "new-details" : "new-type" };
+  if (parts[0] === "inspirations") return { screen: "inspirations" };
+  if (parts[0] === "mentions") return { screen: "legal" };
+  return null;
+}
+
+function navHashFor(screen, id) {
+  if (screen === "dashboard" && id) return `#/projet/${encodeURIComponent(id)}`;
+  if (screen === "projects") return "#/projets";
+  if (screen === "new-type") return "#/nouveau";
+  if (screen === "new-details") return "#/nouveau/infos";
+  if (screen === "inspirations") return "#/inspirations";
+  if (screen === "legal") return "#/mentions";
+  return null;
+}
+
 export default function App() {
   const [screen, setScreen] = useState("loading");
   const [projects, setProjects] = useState([]);
   const [activeId, setActiveId] = useState(null);
+  const [navReady, setNavReady] = useState(false);
   const [draftType, setDraftType] = useState(null);
   const [inspirations, setInspirations] = useState([]);
   const [previousScreen, setPreviousScreen] = useState("new-type");
@@ -6764,13 +6800,54 @@ export default function App() {
       console.log("[Supabase][app] État final posé à l'écran →", finalProjects.length, "projet(s).");
 
       if (!sharedOk) {
-        setScreen(!onboardingDone ? "onboarding" : (finalProjects.length > 0 ? "projects" : "new-type"));
+        let target = !onboardingDone ? "onboarding" : (finalProjects.length > 0 ? "projects" : "new-type");
+        const nav = onboardingDone ? parseNavHash(window.location.hash) : null;
+        if (nav) {
+          if (nav.screen === "dashboard" && finalProjects.some(p => p.id === nav.id)) {
+            setActiveId(nav.id);
+            target = "dashboard";
+          } else if (nav.screen === "new-details") {
+            target = "new-type";
+          } else if (nav.screen !== "dashboard" && (finalProjects.length > 0 || nav.screen === "legal" || nav.screen === "new-type")) {
+            target = nav.screen;
+          }
+        }
+        setScreen(target);
+        setNavReady(true);
       }
     }
     init();
 
     loadInspirations().then(setInspirations);
   }, []);
+
+  // Écrit l'écran courant dans l'URL (une entrée d'historique par changement d'écran).
+  useEffect(() => {
+    if (!navReady || typeof window === "undefined") return;
+    const want = navHashFor(screen, activeId);
+    if (!want) return;
+    const cur = window.location.hash;
+    if (screen === "dashboard" && cur.startsWith(want)) return; // l'onglet est déjà dans l'URL
+    if (cur !== want) window.history.pushState(null, "", `${window.location.pathname}${window.location.search}${want}`);
+  }, [navReady, screen, activeId]);
+
+  // Bouton Retour / Avancer du navigateur.
+  useEffect(() => {
+    if (!navReady || typeof window === "undefined") return;
+    const onNav = () => {
+      const nav = parseNavHash(window.location.hash);
+      if (!nav) return;
+      if (nav.screen === "dashboard") {
+        if (projects.some(p => p.id === nav.id)) { setActiveId(nav.id); setScreen("dashboard"); }
+      } else if (nav.screen === "new-details") {
+        setScreen("new-type");
+      } else {
+        setScreen(nav.screen === "projects" || projects.length > 0 || nav.screen === "legal" || nav.screen === "new-type" ? nav.screen : "new-type");
+      }
+    };
+    window.addEventListener("popstate", onNav);
+    return () => window.removeEventListener("popstate", onNav);
+  }, [navReady, projects]);
 
   useEffect(() => {
     if (typeof document !== "undefined") document.title = "Cozimo — La to-do list sous stéroïdes de votre projet immo";
@@ -6994,7 +7071,7 @@ export default function App() {
   } else if (screen === "new-details") {
     content = <NewProjectDetailsScreen type={draftType} onCreate={createProject} onBack={() => setScreen("new-type")} />;
   } else if (screen === "dashboard" && activeProject) {
-    content = <Dashboard project={activeProject} onUpdate={updateActiveProject} onBack={openProjectsList} user={user} />;
+    content = <Dashboard key={activeProject.id} project={activeProject} onUpdate={updateActiveProject} onBack={openProjectsList} user={user} />;
   } else if (screen === "inspirations") {
     content = (
       <InspirationsScreen
