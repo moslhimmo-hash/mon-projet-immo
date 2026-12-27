@@ -3279,25 +3279,26 @@ function LoanModal({ project, onUpdate, onClose }) {
 
           {hasIncome && (
             <div className="flex flex-col">
-              <h4 className="text-sm font-semibold mb-1">Détail</h4>
+              <h4 className="text-sm font-semibold mb-1">Capacité d'emprunt maximale</h4>
               {row("Mensualité maximale (35 % des revenus retenus)", fmt(res.monthlyMax))}
-              {row("Montant emprunté", fmt(res.capital))}
+              {row("Montant maximal empruntable", fmt(res.capital))}
               {row("Apport", fmt(res.apport))}
               {row("Frais de notaire (indicatif)", `${fmt(res.notaire)} · ${res.prix > 0 ? (res.notaire / res.prix * 100).toFixed(1).replace(".", ",") : "0"} % du prix`)}
               {row("Frais de dossier bancaires (indicatif)", fmt(res.dossier))}
               {row("Garantie du prêt (indicatif)", fmt(res.garantie))}
-              {row("Budget d'achat, frais déduits", fmt(res.prix), true)}
-              {row("Coût du crédit (intérêts et assurance)", fmt(res.creditCost))}
+              {row("Prix maximal du bien, frais déduits", fmt(res.prix), true)}
+              {row("Coût du crédit si vous empruntez ce maximum", fmt(res.creditCost))}
             </div>
           )}
 
           {t && hasIncome && (
             <div className="flex flex-col">
-              <h4 className="text-sm font-semibold mb-1">Pour un bien à {fmt(t.prix)}</h4>
+              <h4 className="text-sm font-semibold mb-1">Votre projet</h4>
+              {row("Prix du bien visé", fmt(t.prix))}
               {row("Frais de notaire (indicatif)", fmt(t.notaire))}
               {row("Frais de dossier et garantie (indicatif)", fmt(t.dossier + t.garantie))}
-              {row("Montant à emprunter", fmt(t.capital))}
-              {row("Mensualité, assurance comprise", fmt(t.monthly), true)}
+              {row("Montant à emprunter pour ce projet", fmt(t.capital))}
+              {row("Mensualité pour ce projet, assurance comprise", fmt(t.monthly), true)}
               {row("Taux d'endettement", ratioPct == null ? "—" : (
                 <span style={{ color: light.c, fontWeight: 600 }}>{ratioPct.toFixed(1).replace(".", ",")} % · {light.m}</span>
               ))}
