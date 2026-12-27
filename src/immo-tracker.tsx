@@ -6045,14 +6045,6 @@ function DocumentsTab({ project, onUpdate, user }) {
   const [folder, setFolder] = useState("autres");
   const [openFolders, setOpenFolders] = useState(new Set());
   const [loanOpen, setLoanOpen] = useState(false);
-  const [biensMenuOpen, setBiensMenuOpen] = useState(false);
-  const goToBien = (id) => {
-    setTab("biens");
-    setTimeout(() => {
-      const el = typeof document !== "undefined" ? document.getElementById(`bien-${id}`) : null;
-      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 80);
-  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const loanDocs = project.loanDocs || {};
@@ -6240,6 +6232,14 @@ function Dashboard({ project, onUpdate, onBack, onPause, user }) {
   const [shareLink, setShareLink] = useState("");
   const [openPhases, setOpenPhases] = useState(null);
   const [loanOpen, setLoanOpen] = useState(false);
+  const [biensMenuOpen, setBiensMenuOpen] = useState(false);
+  const goToBien = (id) => {
+    setTab("biens");
+    setTimeout(() => {
+      const el = typeof document !== "undefined" ? document.getElementById(`bien-${id}`) : null;
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+  };
   const canSimulateLoan = project.type !== "vente" && project.type !== "mise-en-location";
 
   const handleExportPDF = async () => {
