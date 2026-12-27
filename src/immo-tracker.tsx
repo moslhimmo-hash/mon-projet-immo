@@ -1,6 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 
+// Stockage local : `window.storage` n'existe que dans l'environnement où l'appli a été
+// conçue. Sur le site, on le fournit avec localStorage, sinon rien n'est gardé au rechargement.
+if (typeof window !== "undefined" && !(window as any).storage) {
+  (window as any).storage = {
+    get: async (key) => {
+      try { const value = window.localStorage.getItem(key); return value == null ? null : { key, value }; } catch { return null; }
+    },
+    set: async (key, value) => {
+      try { window.localStorage.setItem(key, value); return { key, value }; } catch { return null; }
+    },
+    delete: async (key) => {
+      try { window.localStorage.removeItem(key); return { key, deleted: true }; } catch { return null; }
+    },
+  };
+}
+
 // ─── STORAGE HELPERS ───────────────────────────────────────────────────────────
 const STORAGE_KEY = "immo-tracker-v2";
 
