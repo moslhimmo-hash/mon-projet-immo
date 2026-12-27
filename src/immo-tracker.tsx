@@ -2994,8 +2994,59 @@ function ShareModal({ link, onClose, project, user }) {
   );
 }
 
-function InfoModal({ step, onClose }) {
+// ─── ACTIONS COZIMO ET LIENS OFFICIELS PAR ÉTAPE ─────────────────────────────
+// Chaque règle s'applique à une étape selon son libellé. Les liens ont été vérifiés
+// (sites de l'État, de l'ANIL, des notaires, de La Poste).
+const L_PTZ = { label: "Prêt à taux zéro : conditions et simulateur", url: "https://www.economie.gouv.fr/particuliers/emprunter-et-sassurer/pret-taux-zero-ptz-tout-ce-quil-faut-savoir" };
+const L_CREDIT = { label: "Simulateurs crédit immobilier et frais de notaire", url: "https://www.service-public.fr/particuliers/vosdroits/F34966" };
+const L_OFFRE = { label: "L'offre de prêt : délais et droits (ANIL)", url: "https://www.anil.org/votre-besoin/acheter/financement/contrat-de-credit-immobilier/" };
+const L_AVANT_CONTRAT = { label: "Avant-contrat, rétractation et acte (notaires de France)", url: "https://www.notaires.fr/fr/article/avant-contrat-et-acte-authentique-la-signature-des-actes-de-vente-immobiliere" };
+const L_RISQUES = { label: "Risques près de chez vous (Géorisques)", url: "https://www.georisques.gouv.fr/" };
+const L_ERRIAL = { label: "État des risques du bien (ERRIAL)", url: "https://errial.georisques.gouv.fr/" };
+const L_DVF = { label: "Prix des ventes autour du bien (DVF)", url: "https://explore.data.gouv.fr/fr/immobilier" };
+const L_PLU = { label: "PLU et règles d'urbanisme (Géoportail de l'urbanisme)", url: "https://www.geoportail-urbanisme.gouv.fr/map/" };
+const L_RENOV = { label: "Simuler les aides à la rénovation (France Rénov')", url: "https://france-renov.gouv.fr/aides/simulation" };
+const L_MPR = { label: "MaPrimeRénov' (France Rénov')", url: "https://france-renov.gouv.fr/aides/maprimerenov" };
+const L_ADRESSE = { label: "Changement d'adresse en ligne (Service-Public)", url: "https://www.service-public.fr/particuliers/vosdroits/R11193" };
+const L_POSTE = { label: "Réexpédition du courrier (La Poste)", url: "https://www.laposte.fr/changement-adresse-demenagement-reexpedition" };
+const L_IAL = { label: "Diagnostic des risques à fournir à l'acheteur (Géorisques)", url: "https://www.georisques.gouv.fr/information-des-acquereurs-et-locataires" };
+
+const STEP_RESOURCES = [
+  { re: /capacité d'emprunt|budget/i, actions: [{ kind: "loan", label: "Calculer ma capacité d'emprunt" }, { kind: "tab", tab: "budget", label: "Ouvrir mon budget" }], links: [L_CREDIT, L_PTZ] },
+  { re: /accord de principe|courtier|dossier.*banque|dossier complet/i, actions: [{ kind: "tab", tab: "documents", label: "Pièces à réunir pour le prêt" }, { kind: "tab", tab: "contacts", label: "Mes contacts" }], links: [L_CREDIT] },
+  { re: /rendement locatif/i, actions: [{ kind: "tab", tab: "biens", label: "Comparer mes biens" }], links: [L_DVF] },
+  { re: /critères|recherches actives|zones|demande locative/i, actions: [{ kind: "tab", tab: "biens", label: "Ajouter un bien" }], links: [L_DVF, L_RISQUES] },
+  { re: /visite|visiter/i, actions: [{ kind: "tab", tab: "biens", label: "Noter mes visites" }, { kind: "tab", tab: "journal", label: "Ouvrir mon journal" }], links: [L_RISQUES, L_DVF] },
+  { re: /PV d'AG|copropriété/i, actions: [{ kind: "tab", tab: "documents", label: "Classer les PV d'AG" }], links: [] },
+  { re: /offre d'achat|négocier le prix|négocier en investisseur/i, actions: [{ kind: "tab", tab: "biens", label: "Voir mes biens" }], links: [L_DVF] },
+  { re: /compromis|rétractation/i, actions: [{ kind: "keydates", label: "Renseigner mes dates clés" }, { kind: "tab", tab: "documents", label: "Ajouter le compromis" }], links: [L_AVANT_CONTRAT] },
+  { re: /délai légal de 11 jours|offre de prêt/i, actions: [{ kind: "keydates", label: "Calculer mes dates" }], links: [L_OFFRE] },
+  { re: /acte (authentique|définitif)|notaire/i, actions: [{ kind: "keydates", label: "Renseigner la date de l'acte" }, { kind: "tab", tab: "documents", label: "Pièces du notaire" }], links: [L_AVANT_CONTRAT] },
+  { re: /assurance/i, actions: [{ kind: "tab", tab: "contacts", label: "Trouver un assureur" }], links: [] },
+  { re: /changement d'adresse/i, actions: [{ kind: "tab", tab: "documents", label: "Classer mes justificatifs" }], links: [L_ADRESSE, L_POSTE] },
+  { re: /PLU|constructibilité/i, actions: [], links: [L_PLU, L_RISQUES] },
+  { re: /diagnostics/i, actions: [{ kind: "tab", tab: "documents", label: "Classer les diagnostics" }], links: [L_IAL, L_ERRIAL] },
+  { re: /estimer le bien/i, actions: [{ kind: "tab", tab: "contacts", label: "Trouver un agent" }], links: [L_DVF] },
+  { re: /éco-PTZ|aides mobilisables|aides locales|MaPrimeRénov/i, actions: [{ kind: "tab", tab: "budget", label: "Ouvrir mon budget" }], links: [L_RENOV, L_MPR, L_PTZ] },
+  { re: /devis|artisan/i, actions: [{ kind: "tab", tab: "contacts", label: "Trouver un artisan" }, { kind: "tab", tab: "documents", label: "Classer les devis" }], links: [L_RENOV] },
+  { re: /financer les travaux|prêt construction|prêt travaux/i, actions: [{ kind: "loan", label: "Simuler mon emprunt" }], links: [L_PTZ, L_CREDIT] },
+];
+function stepResourcesFor(step) {
+  const out = { actions: [], links: [] };
+  if (!step?.label) return out;
+  const seenA = new Set(), seenL = new Set();
+  STEP_RESOURCES.forEach(r => {
+    if (!r.re.test(step.label)) return;
+    r.actions.forEach(a => { const k = `${a.kind}:${a.tab || ""}`; if (!seenA.has(k)) { seenA.add(k); out.actions.push(a); } });
+    r.links.forEach(l => { if (!seenL.has(l.url)) { seenL.add(l.url); out.links.push(l); } });
+  });
+  return { actions: out.actions.slice(0, 3), links: out.links.slice(0, 3) };
+}
+
+function InfoModal({ step, onClose, onAction, project }) {
   if (!step?.info) return null;
+  const res = stepResourcesFor(step);
+  const actions = res.actions.filter(a => !(a.kind === "keydates" && !KEY_DATES_TYPES.includes(project?.type)) && !(a.kind === "loan" && (project?.type === "vente" || project?.type === "mise-en-location")));
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
       style={{ background: "rgba(0,0,0,0.5)" }}
@@ -3016,6 +3067,34 @@ function InfoModal({ step, onClose }) {
         </div>
         <div className="px-5 py-4">
           <p className="text-sm text-slate-600 leading-relaxed mb-4">{step.info.body}</p>
+          {actions.length > 0 && onAction && (
+            <div className="mb-4">
+              <div className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-2">Dans Cozimo</div>
+              <div className="flex flex-wrap gap-2">
+                {actions.map((a, i) => (
+                  <button key={i} type="button" onClick={() => { onClose(); onAction(a); }}
+                    className="px-3.5 py-2 rounded-full text-sm font-semibold text-white hover:opacity-90 transition-all"
+                    style={{ background: HOME_ACCENT }}>
+                    {a.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {res.links.length > 0 && (
+            <div className="mb-4">
+              <div className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-2">Sites officiels</div>
+              <div className="flex flex-col gap-2">
+                {res.links.map(l => (
+                  <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer"
+                    className="flex items-start gap-2 bg-blue-50 rounded-xl px-3 py-2 text-sm text-blue-800 hover:bg-blue-100 transition-all">
+                    <span className="text-blue-400 text-xs mt-0.5 flex-shrink-0">↗</span>
+                    <span>{l.label}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
           {step.info.contacts?.length > 0 && (
             <div>
               <div className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-2">À contacter / ressources utiles</div>
@@ -6055,6 +6134,24 @@ function DocumentsTab({ project, onUpdate, user }) {
   const canUse = !!user && !!project.cloudId;
   const canWrite = canUse && project.sharedRole !== "viewer";
 
+  // Aperçus des images : liens signés valables 1 h, récupérés en une seule requête.
+  const [thumbs, setThumbs] = useState({});
+  const [lightbox, setLightbox] = useState(null);
+  const isImage = (d) => (d.type || "").startsWith("image/");
+  const imagePaths = docs.filter(isImage).map(d => d.path).join("|");
+  useEffect(() => {
+    if (!canUse || !supabase || !imagePaths) return;
+    let cancelled = false;
+    const paths = imagePaths.split("|");
+    supabase.storage.from(DOCS_BUCKET).createSignedUrls(paths, 3600).then(({ data }) => {
+      if (cancelled || !data) return;
+      const map = {};
+      data.forEach(r => { if (r.signedUrl && r.path) map[r.path] = r.signedUrl; });
+      setThumbs(map);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [imagePaths, canUse]);
+
   const onPick = async (e) => {
     const files = Array.from(e.target.files || []);
     e.target.value = "";
@@ -6178,6 +6275,19 @@ function DocumentsTab({ project, onUpdate, user }) {
                   <span className="text-xs text-slate-400">{list.length}</span>
                   <span aria-hidden="true" className="text-slate-400 text-xs" style={{ display: "inline-block", transform: isOpen ? "rotate(90deg)" : "none" }}>▶</span>
                 </button>
+                {isOpen && list.some(isImage) && (
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mt-3">
+                    {list.filter(isImage).map(d => (
+                      <button key={d.id} type="button" onClick={() => thumbs[d.path] ? setLightbox(d) : open(d)}
+                        aria-label={`Agrandir ${d.name}`}
+                        className="relative aspect-square rounded-xl overflow-hidden bg-slate-100 border border-slate-200 hover:opacity-90 transition-all">
+                        {thumbs[d.path]
+                          ? <img src={thumbs[d.path]} alt={d.name} loading="lazy" className="w-full h-full object-cover" />
+                          : <span className="absolute inset-0 flex items-center justify-center text-xl text-slate-300">🖼️</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {isOpen && (
                   <div className="flex flex-col mt-2">
                     {list.map(d => (
@@ -6198,9 +6308,146 @@ function DocumentsTab({ project, onUpdate, user }) {
             );
           })}
           {docs.length === 0 && <p className="text-sm text-slate-400 text-center py-4">Aucun document pour l'instant.</p>}
+          {lightbox && thumbs[lightbox.path] && (
+            <div className="fixed inset-0 z-50 flex flex-col items-center justify-center p-4" style={{ background: "rgba(0,0,0,0.85)" }} onClick={() => setLightbox(null)}>
+              <button type="button" onClick={() => setLightbox(null)} aria-label="Fermer l'aperçu"
+                className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/90 text-slate-700 text-base">✕</button>
+              <img src={thumbs[lightbox.path]} alt={lightbox.name} onClick={e => e.stopPropagation()}
+                className="max-w-full rounded-xl" style={{ maxHeight: "80vh", objectFit: "contain" }} />
+              <p className="text-white text-sm mt-3 text-center">{lightbox.name}</p>
+              <button type="button" onClick={(e) => { e.stopPropagation(); open(lightbox); }}
+                className="mt-2 text-xs text-white/80 underline">Ouvrir dans un nouvel onglet</button>
+            </div>
+          )}
         </>
       )}
     </div>
+  );
+}
+
+// ─── DATES CLÉS DE L'ACHAT ───────────────────────────────────────────────────
+// Délais légaux : rétractation de 10 jours (CCH L271-1), réflexion de 10 jours sur l'offre
+// de prêt, offre maintenue 30 jours au moins. Indicatif : à confirmer avec le notaire.
+function frenchHolidays(year) {
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+  const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  const easter = new Date(year, month - 1, day, 12);
+  const plus = (n) => { const x = new Date(easter); x.setDate(x.getDate() + n); return x; };
+  const fixed = [[0, 1], [4, 1], [4, 8], [6, 14], [7, 15], [10, 1], [10, 11], [11, 25]].map(([mo, da]) => new Date(year, mo, da, 12));
+  return [...fixed, plus(1), plus(39), plus(50)].map(x => x.toDateString());
+}
+function parseDay(iso) { return new Date(`${iso}T12:00:00`); }
+function toIso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+function addDaysIso(iso, n) { const d = parseDay(iso); d.setDate(d.getDate() + n); return toIso(d); }
+function isHoliday(d) { return frenchHolidays(d.getFullYear()).includes(d.toDateString()); }
+function nextWorkingDayIso(iso) {
+  const d = parseDay(iso);
+  while (d.getDay() === 0 || d.getDay() === 6 || isHoliday(d)) d.setDate(d.getDate() + 1);
+  return toIso(d);
+}
+// Fin du délai de rétractation : 10 jours calendaires à partir du lendemain de la remise.
+function retractationEnd(iso) { return nextWorkingDayIso(addDaysIso(iso, 10)); }
+// Offre de prêt : 10 jours de réflexion à compter du lendemain de la réception, dimanches et jours
+// fériés non comptés (lecture prudente). Retourne le premier jour où l'on peut accepter.
+function loanReflectionEnd(iso) {
+  const d = parseDay(iso);
+  let counted = 0;
+  while (counted < 10) {
+    d.setDate(d.getDate() + 1);
+    if (d.getDay() !== 0 && !isHoliday(d)) counted++;
+  }
+  d.setDate(d.getDate() + 1);
+  while (d.getDay() === 0 || isHoliday(d)) d.setDate(d.getDate() + 1);
+  return toIso(d);
+}
+const KEY_DATES_TYPES = ["achat-rp", "investissement-locatif"];
+const longDate = (iso) => iso ? parseDay(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "";
+
+function computeKeyDates(kd) {
+  const out = [];
+  if (kd?.compromis) out.push({ id: "retractation", label: "Fin du délai de rétractation", date: retractationEnd(kd.compromis), note: "Jusqu'à cette date, vous pouvez renoncer à l'achat sans motif ni pénalité." });
+  if (kd?.pretLimite) out.push({ id: "pret", label: "Date limite d'obtention du prêt", date: kd.pretLimite, note: "Date écrite dans votre compromis. Passé ce jour, la condition suspensive n'est plus protégée." });
+  if (kd?.offreRecue) {
+    out.push({ id: "reflexion", label: "Vous pouvez accepter l'offre de prêt à partir du", date: loanReflectionEnd(kd.offreRecue), note: "Il faut attendre 10 jours après la réception de l'offre avant de la signer." });
+    out.push({ id: "validite", label: "L'offre de prêt est maintenue au moins jusqu'au", date: addDaysIso(kd.offreRecue, 30), note: "Signez avant cette date, sinon la banque peut modifier ses conditions." });
+  }
+  if (kd?.acte) out.push({ id: "acte", label: "Signature de l'acte authentique", date: kd.acte, note: "Rendez-vous chez le notaire." });
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function KeyDatesCard({ project, onUpdate }) {
+  const kd = project.keyDates || {};
+  const [open, setOpen] = useState(!!(kd.compromis || kd.pretLimite || kd.acte || kd.offreRecue));
+  const canWrite = project.sharedRole !== "viewer";
+  const items = computeKeyDates(kd);
+  const set = (key, value) => {
+    onUpdate(p => {
+      const nextKd = { ...(p.keyDates || {}), [key]: value || "" };
+      const steps = STEPS_BY_TYPE[p.type] || [];
+      const deadlines = { ...(p.deadlines || {}) };
+      const link = (stepLabelRe, date) => {
+        const st = steps.find(x => stepLabelRe.test(x.label));
+        if (!st) return;
+        if (date) deadlines[st.id] = date; else delete deadlines[st.id];
+      };
+      link(/condition suspensive|offre de prêt/i, nextKd.pretLimite);
+      link(/acte authentique/i, nextKd.acte);
+      return { ...p, keyDates: nextKd, deadlines };
+    });
+  };
+  const suggestion = kd.compromis ? addDaysIso(kd.compromis, 45) : "";
+  const field = (label, key, hint, placeholder) => (
+    <div className="flex flex-col gap-1">
+      <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{label}</label>
+      <input type="date" value={kd[key] || ""} disabled={!canWrite} onChange={e => set(key, e.target.value)}
+        className="px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      {hint && <span className="text-xs text-slate-400">{hint}</span>}
+    </div>
+  );
+  return (
+    <section id="dates-cles" className="rounded-[28px] px-5 py-6 sm:px-7 flex flex-col gap-4" style={{ background: "#FBF8F6", border: `1px solid ${HOME_LINE}`, scrollMarginTop: 80 }}>
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="w-full flex items-center gap-3 text-left">
+        <div className="flex-1 min-w-0">
+          <h3 style={{ margin: 0, fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 22 }}>Dates clés de l'achat</h3>
+          <p className="text-xs mt-1" style={{ color: HOME_MUTED }}>Rétractation, prêt, acte : Cozimo calcule les délais à partir de vos dates.</p>
+        </div>
+        <span aria-hidden="true" style={{ color: HOME_MUTED, fontSize: 12, display: "inline-block", transition: "transform .2s", transform: open ? "rotate(90deg)" : "none" }}>▶</span>
+      </button>
+      {open && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {field("Compromis reçu ou signé le", "compromis", "Date de remise du compromis, ou du jour de la première présentation de la lettre recommandée.")}
+            {field("Date limite d'obtention du prêt", "pretLimite", suggestion ? `Écrite dans le compromis. Souvent environ 45 jours après : ${parseDay(suggestion).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}.` : "Écrite dans le compromis.")}
+            {field("Offre de prêt reçue le", "offreRecue", "Jour où vous recevez l'offre de la banque.")}
+            {field("Acte authentique prévu le", "acte", "Souvent 2 à 4 mois après le compromis.")}
+          </div>
+          {items.length > 0 && (
+            <div className="flex flex-col">
+              {items.map(it => {
+                const info = getDeadlineInfo(it.date);
+                return (
+                  <div key={it.id} className="py-3 flex items-start justify-between gap-3" style={{ borderTop: `1px solid ${HOME_LINE}` }}>
+                    <div className="min-w-0">
+                      <div className="text-base">{it.label}</div>
+                      <div className="text-sm font-semibold" style={{ color: HOME_ACCENT }}>{longDate(it.date)}</div>
+                      <div className="text-xs mt-0.5" style={{ color: HOME_MUTED }}>{it.note}</div>
+                    </div>
+                    {info && info.diffDays >= 0 && <span className="text-xs font-bold px-2.5 py-1 rounded-full flex-shrink-0" style={{ background: info.bg, color: info.color }}>{info.label}</span>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <p className="text-xs leading-relaxed" style={{ color: HOME_MUTED }}>
+            Calcul indicatif d'après le Code de la construction et de l'habitation et le Code de la consommation. Les dates de votre compromis et de votre offre de prêt font foi. Faites vérifier ces dates par votre notaire.
+          </p>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -6351,6 +6598,14 @@ function Dashboard({ project, onUpdate, onBack, onPause, user }) {
   };
 
   const openSet = openPhases || new Set(nextStep ? [nextStep.phase] : []);
+  const runStepAction = (a) => {
+    if (a.kind === "loan") { setLoanOpen(true); return; }
+    if (a.kind === "tab") { setTab(a.tab); if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if (a.kind === "keydates") {
+      setTab("accueil");
+      setTimeout(() => { document.getElementById("dates-cles")?.scrollIntoView({ behavior: "smooth", block: "start" }); }, 120);
+    }
+  };
   const togglePhase = (phase) => {
     const next = new Set(openSet);
     if (next.has(phase)) next.delete(phase); else next.add(phase);
@@ -6361,7 +6616,7 @@ function Dashboard({ project, onUpdate, onBack, onPause, user }) {
     <div className="min-h-screen relative" style={{ background: "#F8F3F1", color: HOME_INK }}>
       <BrickBackground />
       <div className="relative" style={{ zIndex: 1 }}>
-      <InfoModal step={infoStep} onClose={() => setInfoStep(null)} />
+      <InfoModal step={infoStep} project={project} onClose={() => setInfoStep(null)} onAction={runStepAction} />
       <ProModal step={proStep} proType={proStep ? detectProType(proStep) : null} onClose={() => setProStep(null)} />
       {promptOpen && <PromptModal project={project} onClose={() => setPromptOpen(false)} />}
       {loanOpen && <LoanModal project={project} onUpdate={onUpdate} onClose={() => setLoanOpen(false)} />}
@@ -6500,6 +6755,8 @@ function Dashboard({ project, onUpdate, onBack, onPause, user }) {
               </button>
             </div>
             {pdfError && <p className="text-xs text-red-500 -mt-6">{pdfError}</p>}
+
+            {KEY_DATES_TYPES.includes(project.type) && <KeyDatesCard project={project} onUpdate={onUpdate} />}
 
             {/* Échéances proches */}
             {upcomingDeadlines.length > 0 && (
