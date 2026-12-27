@@ -4008,21 +4008,33 @@ function NewProjectTypeScreen({ onSelect, onBack, onLegal }) {
   );
 }
 
+const DRAFT_KEY = "cozimo-draft-v1";
+function readDraft() {
+  try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); return d && d.type ? d : null; } catch { return null; }
+}
+function writeDraft(type, v) { try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ type, v })); } catch {} }
+function clearDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch {} }
+
 function NewProjectDetailsScreen({ type, onCreate, onBack }) {
   const typeInfo = LAUNCH_TYPES.find(t => t.id === type) || PROJECT_TYPES.find(t => t.id === type);
-  const [name, setName] = useState("");
-  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 7));
-  const [icon, setIcon] = useState(typeInfo?.icon || CUSTOM_PROJECT_ICONS[0]);
-  const [ville, setVille] = useState("");
-  const [budget, setBudget] = useState("");
-  const [dateVisee, setDateVisee] = useState("");
-  const [hasProperty, setHasProperty] = useState(true);
+  const saved = (() => { const d = readDraft(); return d && d.type === type ? d.v || {} : {}; })();
+  const [name, setName] = useState(saved.name ?? "");
+  const [startDate, setStartDate] = useState(saved.startDate ?? new Date().toISOString().slice(0, 7));
+  const [icon, setIcon] = useState(saved.icon ?? (typeInfo?.icon || CUSTOM_PROJECT_ICONS[0]));
+  const [ville, setVille] = useState(saved.ville ?? "");
+  const [budget, setBudget] = useState(saved.budget ?? "");
+  const [dateVisee, setDateVisee] = useState(saved.dateVisee ?? "");
+  const [hasProperty, setHasProperty] = useState(saved.hasProperty ?? true);
+  useEffect(() => {
+    writeDraft(type, { name, startDate, icon, ville, budget, dateVisee, hasProperty });
+  }, [type, name, startDate, icon, ville, budget, dateVisee, hasProperty]);
   const isLocation = type === "location";
   const dateLabel = type === "vente" ? "Date de vente souhaitée" : isLocation ? "Début de location souhaité" : "Remise des clés souhaitée";
   const budgetLabel = type === "vente" ? "Prix de vente espéré" : isLocation ? (hasProperty ? "Loyer visé par mois" : "Budget d'achat") : "Budget total";
   const targetBeforeStart = dateVisee && dateVisee < startDate;
 
   const submit = () => {
+    clearDraft();
     onCreate({
       name: name.trim() || typeInfo?.label,
       startDate, icon,
@@ -6841,7 +6853,8 @@ export default function App() {
             setActiveId(nav.id);
             target = "dashboard";
           } else if (nav.screen === "new-details") {
-            target = "new-type";
+            const draft = readDraft();
+            if (draft) { setDraftType(draft.type); target = "new-details"; } else target = "new-type";
           } else if (nav.screen !== "dashboard" && (finalProjects.length > 0 || nav.screen === "legal" || nav.screen === "new-type")) {
             target = nav.screen;
           }
@@ -6929,6 +6942,7 @@ export default function App() {
   };
 
   const startNewProject = () => {
+    clearDraft();
     setDraftType(null);
     setSharedProject(null);
     setScreen("new-type");
