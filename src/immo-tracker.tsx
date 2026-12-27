@@ -4076,23 +4076,37 @@ function LegalScreen({ onBack }) {
         <button onClick={onBack} className="text-slate-400 hover:text-slate-600 text-xs mb-6 transition-all">
           ← Retour
         </button>
-        <h1 className="text-2xl font-bold mb-6" style={{ color: "#2E1220" }}>Mentions légales</h1>
+        <h1 style={{ margin: "0 0 24px", fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 34, color: "#2E1220" }}>Mentions légales</h1>
         <div className="flex flex-col gap-4">
-          <LegalSection title="Mentions légales">
-            <p>Éditeur : [NOM COMPLET À REMPLACER]</p>
-            <p>Email : contact@cozimo.fr</p>
-            <p>Hébergeur : Vercel Inc, 340 Pine Street, Suite 900, San Francisco, CA 94104, États-Unis</p>
+          <LegalSection title="Éditeur du site">
+            <p>Cozimo est édité par [NOM ET PRÉNOM À REMPLIR], micro-entrepreneur.</p>
+            <p>SIRET : [NUMÉRO À REMPLIR]</p>
+            <p>Contact : contact@cozimo.fr</p>
+            <p>Directeur de la publication : [NOM ET PRÉNOM À REMPLIR]</p>
           </LegalSection>
-          <LegalSection title="Données & confidentialité">
-            <p>Vos données sont stockées localement sur votre appareil (localStorage).</p>
-            <p>Aucune donnée personnelle n'est collectée ni transmise à nos serveurs.</p>
-            <p>Aucun cookie de tracking n'est utilisé.</p>
-            <p>Pour toute question : contact@cozimo.fr</p>
+          <LegalSection title="Hébergement">
+            <p>Application : Vercel Inc., 340 Pine Street, Suite 900, San Francisco, CA 94104, États-Unis.</p>
+            <p>Base de données et fichiers : Supabase, serveurs situés à Francfort (Allemagne).</p>
+          </LegalSection>
+          <LegalSection title="Données que Cozimo conserve">
+            <p>Sans compte, vos projets restent sur votre appareil, dans le stockage local de votre navigateur. Nous ne les recevons pas.</p>
+            <p>Si vous créez un compte, nous conservons votre adresse e-mail, vos projets (étapes cochées, échéances, budget, biens comparés, contacts, journal) et les documents que vous déposez. Ces données servent uniquement à faire fonctionner votre compte, à synchroniser vos appareils et à partager un projet avec les personnes que vous invitez.</p>
+            <p>Les documents sont stockés dans un espace privé. Seuls vous et les personnes avec qui vous partagez le projet peuvent les ouvrir.</p>
+            <p>Si vous vous connectez avec Google, nous recevons votre adresse e-mail et votre nom, et rien d'autre.</p>
+            <p>Les fonctions d'assistant génèrent un texte que vous copiez vous-même vers l'outil de votre choix. Cozimo ne l'envoie à personne.</p>
+          </LegalSection>
+          <LegalSection title="Cookies et traceurs">
+            <p>Cozimo n'utilise aucun cookie publicitaire ni outil de suivi. Le navigateur garde seulement ce qui sert à la connexion et à vos réglages.</p>
+          </LegalSection>
+          <LegalSection title="Vos droits">
+            <p>Vous pouvez à tout moment consulter, corriger, exporter ou supprimer vos données. L'export et la suppression du compte se font depuis l'application. La suppression efface aussi vos projets et vos documents.</p>
+            <p>Pour toute demande, écrivez à contact@cozimo.fr. Si la réponse ne vous satisfait pas, vous pouvez saisir la CNIL (cnil.fr).</p>
+            <p>Vos données sont conservées tant que votre compte existe.</p>
           </LegalSection>
           <LegalSection title="Propriété intellectuelle">
             <p>Cozimo est une marque déposée à l'INPI.</p>
             <p>Tout le contenu de cette application est protégé par le droit d'auteur.</p>
-            <p>© 2025 Cozimo — Tous droits réservés.</p>
+            <p>© 2026 Cozimo. Tous droits réservés.</p>
           </LegalSection>
         </div>
       </div>
@@ -5540,12 +5554,57 @@ const DASHBOARD_TABS_BASE = [
   { id: "documents", label: "Documents", icon: "📎" },
   { id: "journal", label: "Journal", icon: "📓" },
 ];
+const DOC_FOLDERS = [
+  { id: "banque", label: "Banque et prêt", icon: "🏦" },
+  { id: "notaire", label: "Notaire", icon: "⚖️" },
+  { id: "devis", label: "Devis et travaux", icon: "🛠️" },
+  { id: "bien", label: "Le bien et diagnostics", icon: "🏠" },
+  { id: "assurances", label: "Assurances", icon: "🛡️" },
+  { id: "identite", label: "Identité et revenus", icon: "🪪" },
+  { id: "photos", label: "Photos", icon: "📷" },
+  { id: "autres", label: "Autres", icon: "📁" },
+];
+
+const LOAN_DOCS = [
+  { group: "Identité et situation", items: [
+    { id: "id", label: "Pièce d'identité en cours de validité" },
+    { id: "domicile", label: "Justificatif de domicile de moins de 3 mois" },
+    { id: "famille", label: "Livret de famille ou acte de mariage / PACS, si concerné" },
+  ] },
+  { group: "Revenus", items: [
+    { id: "paie", label: "3 derniers bulletins de salaire" },
+    { id: "contrat", label: "Contrat de travail ou attestation de l'employeur" },
+    { id: "impots", label: "2 derniers avis d'imposition" },
+    { id: "bilans", label: "Indépendants : 2 à 3 derniers bilans et liasses fiscales" },
+  ] },
+  { group: "Banque et épargne", items: [
+    { id: "releves", label: "3 derniers relevés de tous les comptes bancaires" },
+    { id: "epargne", label: "Justificatifs d'épargne et d'apport personnel" },
+    { id: "credits", label: "Tableaux d'amortissement des crédits en cours" },
+    { id: "loyer", label: "Quittances de loyer ou taxe foncière actuelle" },
+  ] },
+  { group: "Le bien", items: [
+    { id: "compromis", label: "Compromis ou promesse de vente signé" },
+    { id: "annonce", label: "Annonce ou descriptif du bien" },
+    { id: "devis-travaux", label: "Devis des travaux, s'il y en a" },
+    { id: "diag", label: "Diagnostics et règlement de copropriété, si disponibles" },
+  ] },
+];
+
 function DocumentsTab({ project, onUpdate, user }) {
   const docs = project.documents || [];
   const steps = [...(STEPS_BY_TYPE[project.type] || []), ...(project.customSteps || []).map(mapCustomStep)];
   const [stepId, setStepId] = useState("");
+  const [folder, setFolder] = useState("autres");
+  const [openFolders, setOpenFolders] = useState(new Set());
+  const [loanOpen, setLoanOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const loanDocs = project.loanDocs || {};
+  const toggleLoanDoc = (id) => onUpdate(p => ({ ...p, loanDocs: { ...(p.loanDocs || {}), [id]: !(p.loanDocs || {})[id] } }));
+  const loanTotal = LOAN_DOCS.reduce((n, g) => n + g.items.length, 0);
+  const loanDone = LOAN_DOCS.reduce((n, g) => n + g.items.filter(i => loanDocs[i.id]).length, 0);
+  const toggleFolder = (id) => setOpenFolders(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const canUse = !!user && !!project.cloudId;
   const canWrite = canUse && project.sharedRole !== "viewer";
 
@@ -5560,7 +5619,7 @@ function DocumentsTab({ project, onUpdate, user }) {
         if (file.size > DOCS_MAX_BYTES) throw new Error(`« ${file.name} » dépasse 10 Mo.`);
         if (file.type && !DOCS_ALLOWED_TYPES.includes(file.type)) throw new Error(`« ${file.name} » n'est pas d'un format accepté (PDF, images, Word, Excel, texte).`);
         const { id, path } = await uploadProjectDoc(project.cloudId, file);
-        const doc = { id, path, name: file.name, size: file.size, type: file.type, stepId: stepId || null, addedAt: new Date().toISOString() };
+        const doc = { id, path, name: file.name, size: file.size, type: file.type, stepId: stepId || null, folder, addedAt: new Date().toISOString() };
         onUpdate(p => ({ ...p, documents: [...(p.documents || []), doc] }));
       }
     } catch (err) {
@@ -5586,15 +5645,41 @@ function DocumentsTab({ project, onUpdate, user }) {
     }
   };
 
-  const groups = {};
-  docs.forEach(d => {
-    const label = d.stepId ? (steps.find(st => st.id === d.stepId)?.label || "Étape supprimée") : "Général";
-    if (!groups[label]) groups[label] = [];
-    groups[label].push(d);
-  });
+  const folderOf = (d) => DOC_FOLDERS.some(f => f.id === d.folder) ? d.folder : "autres";
+  const stepLabel = (d) => d.stepId ? (steps.find(st => st.id === d.stepId)?.label || "") : "";
+
+  const loanCanWrite = project.sharedRole !== "viewer";
+  const loanCard = (
+          <Card>
+            <button type="button" onClick={() => setLoanOpen(o => !o)} aria-expanded={loanOpen} className="w-full flex items-center gap-3 text-left">
+              <div className="flex-1 min-w-0">
+                <h3 className="font-bold text-slate-700">Pièces à réunir pour le prêt</h3>
+                <p className="text-xs text-slate-400 mt-0.5">{loanDone} sur {loanTotal} prêtes</p>
+              </div>
+              <span aria-hidden="true" className="text-slate-400 text-xs" style={{ display: "inline-block", transform: loanOpen ? "rotate(90deg)" : "none" }}>▶</span>
+            </button>
+            {loanOpen && (
+              <div className="mt-4 flex flex-col gap-5">
+                <p className="text-xs text-slate-500 leading-relaxed">Liste habituelle des banques. Chaque établissement peut demander des pièces en plus : confirmez avec votre conseiller ou votre courtier.</p>
+                {LOAN_DOCS.map(g => (
+                  <div key={g.group}>
+                    <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">{g.group}</div>
+                    {g.items.map(it => (
+                      <label key={it.id} className={`flex items-start gap-3 py-2 text-sm ${loanCanWrite ? "cursor-pointer" : ""}`}>
+                        <input type="checkbox" checked={!!loanDocs[it.id]} disabled={!loanCanWrite} onChange={() => toggleLoanDoc(it.id)} className="mt-0.5" style={{ accentColor: HOME_ACCENT }} />
+                        <span className={loanDocs[it.id] ? "line-through text-slate-400" : "text-slate-700"}>{it.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+  );
 
   return (
     <div className="flex flex-col gap-4">
+      {loanCard}
       {!canUse ? (
         <Card>
           <h3 className="font-bold text-slate-700 mb-2">Vos documents au même endroit</h3>
@@ -5611,10 +5696,17 @@ function DocumentsTab({ project, onUpdate, user }) {
               <h3 className="font-bold text-slate-700 mb-3">Ajouter un document</h3>
               <div className="flex flex-col gap-3">
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Étape concernée</label>
+                  <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Dossier</label>
+                  <select value={folder} onChange={e => setFolder(e.target.value)}
+                    className="px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    {DOC_FOLDERS.map(f => <option key={f.id} value={f.id}>{f.icon} {f.label}</option>)}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Étape concernée (facultatif)</label>
                   <select value={stepId} onChange={e => setStepId(e.target.value)}
                     className="px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <option value="">Général</option>
+                    <option value="">Aucune</option>
                     {steps.map(st => <option key={st.id} value={st.id}>{st.label}</option>)}
                   </select>
                 </div>
@@ -5622,34 +5714,43 @@ function DocumentsTab({ project, onUpdate, user }) {
                   {busy ? "Envoi en cours…" : "Choisir un fichier"}
                   <input type="file" multiple accept={DOCS_ACCEPT} onChange={onPick} disabled={busy} className="hidden" />
                 </label>
-                <p className="text-xs text-slate-400">PDF, images, Word, Excel ou texte, 10 Mo maximum par fichier.</p>
+                <p className="text-xs text-slate-400">PDF, photos, Word, Excel ou texte, 10 Mo maximum par fichier.</p>
               </div>
             </Card>
           )}
           {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
-          {docs.length === 0 ? (
-            <p className="text-sm text-slate-400 text-center py-6">Aucun document pour l'instant.</p>
-          ) : (
-            Object.entries(groups).map(([label, list]) => (
-              <Card key={label}>
-                <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">{label}</h3>
-                <div className="flex flex-col">
-                  {list.map(d => (
-                    <div key={d.id} className="flex items-center gap-3 py-2.5 border-b border-slate-100 last:border-b-0">
-                      <button onClick={() => open(d)} className="flex-1 min-w-0 text-left">
-                        <div className="text-sm font-medium text-slate-800 truncate">📎 {d.name}</div>
-                        <div className="text-xs text-slate-400">{formatFileSize(d.size)} · ajouté le {new Date(d.addedAt).toLocaleDateString("fr-FR")}</div>
-                      </button>
-                      {canWrite && (
-                        <button onClick={() => remove(d)} aria-label={`Supprimer ${d.name}`}
-                          className="text-xs text-slate-400 hover:text-red-600 transition-all">Supprimer</button>
-                      )}
-                    </div>
-                  ))}
-                </div>
+          {DOC_FOLDERS.map(f => {
+            const list = docs.filter(d => folderOf(d) === f.id);
+            if (list.length === 0) return null;
+            const isOpen = openFolders.has(f.id);
+            return (
+              <Card key={f.id}>
+                <button type="button" onClick={() => toggleFolder(f.id)} aria-expanded={isOpen} className="w-full flex items-center gap-3 text-left">
+                  <span>{f.icon}</span>
+                  <span className="flex-1 font-bold text-slate-700 text-sm">{f.label}</span>
+                  <span className="text-xs text-slate-400">{list.length}</span>
+                  <span aria-hidden="true" className="text-slate-400 text-xs" style={{ display: "inline-block", transform: isOpen ? "rotate(90deg)" : "none" }}>▶</span>
+                </button>
+                {isOpen && (
+                  <div className="flex flex-col mt-2">
+                    {list.map(d => (
+                      <div key={d.id} className="flex items-center gap-3 py-2.5 border-b border-slate-100 last:border-b-0">
+                        <button onClick={() => open(d)} className="flex-1 min-w-0 text-left">
+                          <div className="text-sm font-medium text-slate-800 truncate">📎 {d.name}</div>
+                          <div className="text-xs text-slate-400 truncate">{formatFileSize(d.size)} · ajouté le {new Date(d.addedAt).toLocaleDateString("fr-FR")}{stepLabel(d) ? ` · ${stepLabel(d)}` : ""}</div>
+                        </button>
+                        {canWrite && (
+                          <button onClick={() => remove(d)} aria-label={`Supprimer ${d.name}`}
+                            className="text-xs text-slate-400 hover:text-red-600 transition-all">Supprimer</button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </Card>
-            ))
-          )}
+            );
+          })}
+          {docs.length === 0 && <p className="text-sm text-slate-400 text-center py-4">Aucun document pour l'instant.</p>}
         </>
       )}
     </div>
@@ -5672,6 +5773,7 @@ function Dashboard({ project, onUpdate, onBack, user }) {
   const [pdfError, setPdfError] = useState("");
   const [shareOpen, setShareOpen] = useState(false);
   const [shareLink, setShareLink] = useState("");
+  const [openPhases, setOpenPhases] = useState(null);
 
   const handleExportPDF = async () => {
     setPdfGenerating(true);
@@ -5778,6 +5880,13 @@ function Dashboard({ project, onUpdate, onBack, user }) {
       return { ...p, deadlines: next };
     });
     setEditingDeadline(null);
+  };
+
+  const openSet = openPhases || new Set(nextStep ? [nextStep.phase] : []);
+  const togglePhase = (phase) => {
+    const next = new Set(openSet);
+    if (next.has(phase)) next.delete(phase); else next.add(phase);
+    setOpenPhases(next);
   };
 
   return (
@@ -5909,13 +6018,17 @@ function Dashboard({ project, onUpdate, onBack, user }) {
             <section className="grid grid-cols-1 lg:grid-cols-2 gap-x-16 gap-y-12">
               {Object.entries(phases).map(([phase, items], idx) => {
                 const phaseDone = items.filter(s => project.checklist[s.id]).length;
+                const isOpen = openSet.has(phase);
                 return (
                   <div key={phase} className="min-w-0 flex flex-col">
-                    <div className="flex items-baseline gap-3.5 pb-3" style={{ borderBottom: `1px solid ${HOME_INK}` }}>
+                    <button type="button" onClick={() => togglePhase(phase)} aria-expanded={isOpen}
+                      className="w-full flex items-baseline gap-3.5 pb-3 text-left" style={{ borderBottom: `1px solid ${HOME_INK}` }}>
                       <span className="text-sm" style={{ color: HOME_ACCENT }}>{String(idx + 1).padStart(2, "0")}</span>
                       <h3 style={{ margin: 0, flex: 1, fontFamily: HOME_SERIF, fontWeight: 400, fontSize: 24 }}>{phase}</h3>
                       <span className="text-xs" style={{ color: HOME_MUTED }}>{phaseDone} / {items.length}</span>
-                    </div>
+                      <span aria-hidden="true" style={{ color: HOME_MUTED, fontSize: 12, display: "inline-block", transition: "transform .2s", transform: isOpen ? "rotate(90deg)" : "none" }}>▶</span>
+                    </button>
+                    {isOpen && (<>
                     <div className="flex flex-col">
                         {items.map(s => {
                           const deadline = project.deadlines?.[s.id];
@@ -6041,6 +6154,7 @@ function Dashboard({ project, onUpdate, onBack, user }) {
                           + Ajouter une étape
                         </button>
                       )}
+                    </>)}
                   </div>
                 );
               })}
