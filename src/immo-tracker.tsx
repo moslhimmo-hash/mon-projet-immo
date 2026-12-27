@@ -616,12 +616,29 @@ const CONTACT_STATUSES = [
   { value: "ecarte", label: "Écarté", icon: "🔴", bg: "#fee2e2", color: "#b91c1c" },
 ];
 
+// Corps de métier du bâtiment : sert à la recherche d'artisans, aux contacts et aux postes de budget travaux.
+const TRAVAUX_TRADES = [
+  { id: "maconnerie", label: "Maçonnerie et gros œuvre", icon: "🧱", search: "maçon" },
+  { id: "plomberie", label: "Plomberie", icon: "🚿", search: "plombier" },
+  { id: "electricite", label: "Électricité", icon: "💡", search: "électricien" },
+  { id: "chauffage", label: "Chauffage et climatisation", icon: "🔥", search: "chauffagiste" },
+  { id: "isolation", label: "Isolation", icon: "🧤", search: "entreprise isolation" },
+  { id: "toiture", label: "Toiture et charpente", icon: "🏠", search: "couvreur charpentier" },
+  { id: "menuiserie", label: "Menuiserie, fenêtres et portes", icon: "🪟", search: "menuisier" },
+  { id: "peinture", label: "Peinture et revêtements", icon: "🎨", search: "peintre en bâtiment" },
+  { id: "sols", label: "Carrelage et sols", icon: "🪵", search: "carreleur" },
+  { id: "cuisine-sdb", label: "Cuisine et salle de bains", icon: "🛁", search: "installateur cuisine salle de bains" },
+  { id: "exterieur", label: "Extérieur et jardin", icon: "🌿", search: "paysagiste" },
+];
+
 const CONTACT_ROLES = [
   { value: "courtier", label: "Courtier" },
   { value: "notaire", label: "Notaire" },
   { value: "agent", label: "Agent immobilier" },
   { value: "banquier", label: "Banquier" },
   { value: "artisan", label: "Artisan" },
+  ...TRAVAUX_TRADES.map(t => ({ value: `metier-${t.id}`, label: t.label })),
+  { value: "assureur", label: "Assureur" },
   { value: "diagnostiqueur", label: "Diagnostiqueur" },
   { value: "autre", label: "Autre" },
 ];
@@ -715,7 +732,9 @@ const PRO_TYPES = {
       { name: "Meilleurtaux", url: "https://www.meilleurtaux.com" },
       { name: "Pretto", url: "https://www.pretto.fr" },
       { name: "Vousfinancer", url: "https://www.vousfinancer.com" },
+      { name: "Empruntis", url: "https://www.empruntis.com" },
     ],
+    hint: "Un courtier compare les banques pour vous. Demandez-lui ses frais de courtage avant de signer son mandat.",
   },
   notaire: {
     label: "Notaire",
@@ -743,10 +762,29 @@ const PRO_TYPES = {
       { name: "LeBonCoin", url: "https://www.leboncoin.fr" },
     ],
   },
+  "agent-vente": {
+    label: "Agent immobilier (vente)",
+    icon: "🏷️",
+    searchTerm: "agence immobilière",
+    links: [
+      { name: "MeilleursAgents : estimation et agences", url: "https://www.meilleursagents.com" },
+      { name: "Century 21", url: "https://www.century21.fr" },
+      { name: "Orpi", url: "https://www.orpi.com" },
+      { name: "Laforêt", url: "https://www.laforet.com" },
+      { name: "Guy Hoquet", url: "https://www.guyhoquet.com" },
+      { name: "Capifrance", url: "https://www.capifrance.fr" },
+      { name: "iad France", url: "https://www.iadfrance.fr" },
+      { name: "PAP : vendre sans agence", url: "https://www.pap.fr" },
+      { name: "Prix des ventes passées (DVF, site officiel)", url: "https://app.dvf.etalab.gouv.fr" },
+    ],
+    hint: "Contactez deux ou trois agences, comparez leurs estimations et leurs honoraires, et demandez si le mandat est simple ou exclusif avant de signer.",
+  },
   artisan: {
     label: "Artisan / entrepreneur",
     icon: "🔨",
     searchTerm: "artisan bâtiment",
+    trades: true,
+    hint: "Demandez au moins trois devis détaillés. Pour les aides à la rénovation, l'artisan doit être certifié RGE.",
     links: [
       { name: "Habitissimo", url: "https://www.habitissimo.fr" },
       { name: "Mon Artisan", url: "https://www.monartisan.fr" },
@@ -777,7 +815,10 @@ const PRO_TYPES = {
       { name: "April", url: "https://www.april.fr" },
       { name: "Cardif", url: "https://www.cardif.fr" },
       { name: "LeLynx — comparateur", url: "https://www.lelynx.fr" },
+      { name: "Assurland — comparateur", url: "https://www.assurland.com" },
+      { name: "Magnolia", url: "https://www.magnolia.fr" },
     ],
+    hint: "Pour l'assurance du prêt, vous pouvez choisir un autre assureur que celui de la banque et en changer à tout moment.",
   },
   gestionnaire: {
     label: "Gestionnaire locatif",
@@ -815,7 +856,7 @@ function openNearMeSearch(searchTerm) {
 const PHASE_PRO_MAP = {
   "achat-rp": { "Recherche": "agent", "Prêt": "courtier", "Notaire": "notaire", "Travaux (optionnel)": "artisan" },
   "investissement-locatif": { "Recherche": "agent", "Prêt": "courtier", "Notaire": "notaire", "Travaux (optionnel)": "artisan" },
-  "vente": { "Mise en vente": "agent", "Compromis": "notaire" },
+  "vente": { "Mise en vente": "agent-vente", "Compromis": "notaire" },
   "construction": { "Architecte": "architecte", "Permis": "architecte", "Financement": "courtier", "Chantier": "artisan", "Réception": "artisan" },
   "travaux": { "Devis": "artisan", "Chantier": "artisan", "Financement": "courtier" },
   "renovation-energetique": { "Devis": "artisan", "Chantier": "artisan", "Financement": "courtier" },
@@ -2985,9 +3026,11 @@ function InfoModal({ step, onClose }) {
 }
 
 function ProModal({ step, proType, onClose }) {
+  const [trade, setTrade] = useState(null);
   if (!proType) return null;
   const pro = PRO_TYPES[proType];
   if (!pro) return null;
+  const searchTerm = trade ? TRAVAUX_TRADES.find(t => t.id === trade)?.search || pro.searchTerm : pro.searchTerm;
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
       style={{ background: "rgba(0,0,0,0.5)" }}
@@ -3008,11 +3051,26 @@ function ProModal({ step, proType, onClose }) {
           </button>
         </div>
         <div className="px-5 pt-4">
-          <button onClick={() => openNearMeSearch(pro.searchTerm)}
+          {pro.trades && (
+            <div className="mb-3">
+              <div className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-2">Corps de métier</div>
+              <div className="flex flex-wrap gap-1.5">
+                {TRAVAUX_TRADES.map(t => (
+                  <button key={t.id} type="button" onClick={() => setTrade(trade === t.id ? null : t.id)}
+                    className="px-3 py-1.5 rounded-full text-xs transition-all"
+                    style={trade === t.id ? { background: "#8B2742", color: "#fff" } : { border: "1px solid #E6D9D6", color: "#6B4A57", background: "#fff" }}>
+                    {t.icon} {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <button onClick={() => openNearMeSearch(searchTerm)}
             className="w-full py-2.5 rounded-xl text-white text-sm font-bold transition-all hover:opacity-90"
             style={{ background: "#8B2742" }}>
-            📍 Trouver près de moi
+            📍 {trade ? `Trouver : ${searchTerm}, près de moi` : "Trouver près de moi"}
           </button>
+          {pro.hint && <p className="text-xs text-slate-500 leading-relaxed mt-3">{pro.hint}</p>}
         </div>
         <div className="px-5 py-4">
           <div className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-2">Liens utiles</div>
@@ -5149,6 +5207,18 @@ function ApresAchatSectionCard({ section, budget: b, derived, open, onToggle, on
                 + Ajouter un poste de dépense
               </button>
             </div>
+            <div>
+              <div className="text-xs text-slate-400 mb-1.5">Travaux par métier : touchez pour créer un poste</div>
+              <div className="flex flex-wrap gap-1.5">
+                {TRAVAUX_TRADES.map(t => (
+                  <button key={t.id} type="button"
+                    onClick={() => onSet("depensesApresAchat", [...postes, { id: uid(), label: `Travaux : ${t.label}`, montant: "", financePar: "epargne" }])}
+                    className="px-3 py-1.5 rounded-full text-xs" style={{ border: "1px solid #E6D9D6", color: "#6B4A57", background: "#fff" }}>
+                    {t.icon} {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             {postes.length === 0 ? (
               <p className="text-xs text-slate-400">Aucun poste de dépense pour l'instant.</p>
             ) : (
@@ -5385,7 +5455,14 @@ function ContactCard({ contact, onDelete, onUpdate, onEdit }) {
 
 const EMPTY_CONTACT_FORM = { nom: "", role: "courtier", telephone: "", email: "", notes: "", note: 0, statut: "a_contacter" };
 
+const PRO_SHORTCUTS_BY_TYPE = {
+  vente: ["agent-vente", "notaire", "diagnostiqueur", "courtier"],
+  "mise-en-location": ["gestionnaire", "assureur", "diagnostiqueur", "comptable"],
+  default: ["courtier", "assureur", "agent", "notaire", "diagnostiqueur", "artisan"],
+};
+
 function ContactsTab({ project, onAdd, onDelete, onUpdate }) {
+  const [finderType, setFinderType] = useState(null);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_CONTACT_FORM);
@@ -5421,8 +5498,23 @@ function ContactsTab({ project, onAdd, onDelete, onUpdate }) {
     cancel();
   };
 
+  const shortcuts = PRO_SHORTCUTS_BY_TYPE[project.type] || PRO_SHORTCUTS_BY_TYPE.default;
+
   return (
     <div className="flex flex-col gap-4">
+      <ProModal step={null} proType={finderType} onClose={() => setFinderType(null)} />
+      <Card>
+        <h3 className="font-bold text-slate-700 text-sm mb-1">Trouver un professionnel</h3>
+        <p className="text-xs text-slate-400 mb-3">Des annuaires, des comparateurs et une recherche près de chez vous.</p>
+        <div className="flex flex-wrap gap-2">
+          {shortcuts.map(id => PRO_TYPES[id] && (
+            <button key={id} type="button" onClick={() => setFinderType(id)}
+              className="px-3.5 py-2 rounded-full text-sm" style={{ border: "1px solid #E6D9D6", color: "#2E1220", background: "#fff" }}>
+              {PRO_TYPES[id].icon} {PRO_TYPES[id].label}
+            </button>
+          ))}
+        </div>
+      </Card>
       <button onClick={startAdd}
         className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold transition-all">
         {open ? "✕ Annuler" : "+ Ajouter un contact"}
